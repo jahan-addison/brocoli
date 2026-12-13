@@ -269,7 +269,7 @@ Size Buffer_Accessor::get_size_of_string_lvalue_buffer_address(
         } else {
             auto index = pimpl->table->get_rvalue_at_lvalue_object_storage(
                 offset, frame);
-            key = std::string{ type::get_value_from_typed_rvalue(index) };
+            key = type::get_value_from_typed_rvalue(index);
         }
         return type::get_size_from_typed_rvalue(vector.data.at(key));
     }
@@ -282,7 +282,7 @@ Size Buffer_Accessor::get_size_of_string_lvalue_buffer_address(
         } else {
             auto index = pimpl->table->get_rvalue_at_lvalue_object_storage(
                 offset, frame);
-            key = std::string{ type::get_value_from_typed_rvalue(index) };
+            key = type::get_value_from_typed_rvalue(index);
         }
         return type::get_size_from_typed_rvalue(vector.data.at(key));
     }
@@ -551,7 +551,7 @@ auto Vector_Accessor<Entry>::get_offset_from_hoisted_symbols(
 {
     auto& frame = stack_frame_.get_stack_frame();
     auto index = table_->get_rvalue_at_lvalue_object_storage(offset, frame);
-    auto key = std::string{ type::get_value_from_typed_rvalue(index) };
+    auto key = type::get_value_from_typed_rvalue(index);
     if (!table_->get_vector(vector).data.contains(key))
         throw_compiletime_error(
             fmt::format(

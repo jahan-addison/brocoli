@@ -18,11 +18,13 @@
 #include <credence/language/literal.h> // for Literal, Array, ...
 #include <credence/util.h>             // for CREDENCE_PRIVATE_UNLESS_TESTED
 #include <fmt/format.h>                // for format
+#include <functional>                  // for less
 #include <map>                         // for map
 #include <ranges>                      // for keys, keys_view
 #include <set>                         // for set
 #include <source_location>             // for source_location
 #include <string>                      // for basic_string, string
+#include <string_view>                 // for string_view
 #include <utility>                     // for make_pair, move
 
 /****************************************************************************
@@ -115,32 +117,34 @@ class Symbol_Table
         return Keys{ keys.begin(), keys.end() };
     }
 
-    inline Symbol get_symbol_by_name(std::string const& name,
+    inline Symbol get_symbol_by_name(std::string_view name,
         std::source_location const& trace =
             std::source_location::current()) const
     {
-        credence_assert_message_trace(table_.find(name) != table_.end(),
+        auto symbol = table_.find(name);
+        credence_assert_message_trace(symbol != table_.end(),
             fmt::format("symbol not found `{}`", name),
             trace);
-        return table_.at(name);
+        return symbol->second;
     }
 
-    inline Pointer get_pointer_by_name(std::string const& name,
+    inline Pointer get_pointer_by_name(std::string_view name,
         std::source_location const& trace =
             std::source_location::current()) const
     {
-        credence_assert_message_trace(addr_.find(name) != addr_.end(),
+        auto pointer = addr_.find(name);
+        credence_assert_message_trace(pointer != addr_.end(),
             fmt::format("address symbol not found `{}`", name),
             trace);
-        return addr_.at(name);
+        return pointer->second;
     }
 
-    constexpr bool is_defined(std::string const& name) const noexcept
+    constexpr bool is_defined(std::string_view name) const noexcept
     {
         return table_.contains(name) or addr_.contains(name);
     }
 
-    constexpr bool is_pointer(std::string const& name) const noexcept
+    constexpr bool is_pointer(std::string_view name) const noexcept
     {
         return addr_.contains(name);
     }
@@ -154,8 +158,8 @@ class Symbol_Table
 
     /* clang-format off */
   CREDENCE_PRIVATE_UNLESS_TESTED:
-    std::map<std::string, Symbol> table_{};
-    std::map<std::string, Pointer> addr_{};
+    std::map<std::string, Symbol, std::less<>> table_{};
+    std::map<std::string, Pointer, std::less<>> addr_{};
     /* clang-format on*/
 };
 

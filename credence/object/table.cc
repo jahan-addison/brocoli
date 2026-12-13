@@ -107,14 +107,15 @@ Vector& Object_Table::set_vector_definition(Label const& label, Address size_of)
  *    get_rvalue_at_union_tag("v.real", main)      // (0.4:float:4)
  *    get_rvalue_at_union_tag("v.integer", main)   // NULL, real is active
  */
-type::Typed_RValue Object_Table::get_rvalue_at_union_tag(LValue const& lvalue,
+type::Typed_RValue Object_Table::get_rvalue_at_union_tag(
+    std::string_view lvalue,
     Function const& stack_frame) const
 {
     credence_assert(is_union_variable(lvalue, stack_frame));
     auto [variable, tag] = type::get_union_identifier_sections(lvalue);
-    auto offset = std::string{ type::get_union_tag_offset(lvalue) };
+    auto offset = type::get_union_tag_offset(lvalue);
     auto const& union_variable =
-        get_union_variable(std::string{ variable }, stack_frame).value().get();
+        get_union_variable(variable, stack_frame).value().get();
     if (union_variable.tag != tag)
         return type::NULL_RVALUE_LITERAL;
     if (offset.empty()) {

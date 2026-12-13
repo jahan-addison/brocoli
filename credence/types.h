@@ -14,6 +14,7 @@
 #pragma once
 
 #include <algorithm>         // for all_of
+#include <charconv>          // for from_chars
 #include <compare>           // for operator<=>
 #include <concepts>          // for integral
 #include <credence/error.h>  // for credence_assert_message
@@ -261,7 +262,7 @@ constexpr bool is_relation_binary_operator(RValue_Reference rvalue)
     return test != relation_binary_operators.end();
 }
 
-constexpr bool is_typed_rvalue(semantic::RValue const& rvalue)
+constexpr bool is_typed_rvalue(std::string_view rvalue)
 {
     return util::substring_count_of(rvalue, ":") >= 2 and
            rvalue.starts_with('(') and rvalue.ends_with(')');
@@ -348,8 +349,7 @@ constexpr bool is_unary_typed_rvalue_expression(
 constexpr bool is_dereference_expression(RValue_Reference rvalue)
 {
     // a literal is not a dereference, such as the string "bad syntax*n"
-    if (util::substring_count_of(rvalue, " ") >= 2 or
-        is_typed_rvalue(semantic::RValue{ rvalue }))
+    if (util::substring_count_of(rvalue, " ") >= 2 or is_typed_rvalue(rvalue))
         return false;
     return get_unary_operator(rvalue) == "*";
 }
@@ -512,7 +512,7 @@ constexpr std::string_view get_union_tag_offset(std::string_view identifier)
  *
  * e.g. "(10:int:4)" -> (10, "int", 4UL)
  */
-inline Typed_RValue get_typed_rvalue_from_string(semantic::RValue const& rvalue,
+inline Typed_RValue get_typed_rvalue_from_string(std::string_view rvalue,
     std::source_location const& location = std::source_location::current())
 {
     credence::detail::assert_impl(location,
@@ -526,8 +526,10 @@ inline Typed_RValue get_typed_rvalue_from_string(semantic::RValue const& rvalue,
     auto value = std::ranges::find(rvalue, '"') == rvalue.end()
                      ? rvalue.substr(1, type_search - 2)
                      : rvalue.substr(2, type_search - 4);
+    semantic::Size size{};
+    std::from_chars(bytes.data(), bytes.data() + bytes.size(), size);
 
-    return { value, type, std::stoul(bytes) };
+    return { std::string{ value }, std::string{ type }, size };
 }
 
 /**
@@ -550,8 +552,7 @@ constexpr Binary_Expression from_rvalue_binary_expression(
 constexpr Binary_Expression from_rvalue_binary_expression(
     Typed_RValue const& typed_rvalue)
 {
-    return from_rvalue_binary_expression(
-        std::string{ type::get_value_from_typed_rvalue(typed_rvalue) });
+    return from_rvalue_binary_expression(typed_rvalue.value);
 }
 
 /**
@@ -627,7 +628,7 @@ constexpr bool is_typed_rvalue_a_type(Typed_RValue const& rvalue,
     return rvalue.type == type_;
 }
 
-constexpr bool is_typed_rvalue_a_type(type::semantic::RValue const& rvalue,
+constexpr bool is_typed_rvalue_a_type(std::string_view rvalue,
     std::string_view type_)
 {
     if (is_typed_rvalue(rvalue)) {
@@ -645,7 +646,7 @@ constexpr bool is_typed_rvalue_string(Typed_RValue const& rvalue)
     return is_typed_rvalue_a_type(rvalue, "string");
 }
 
-constexpr bool is_typed_rvalue_string(type::semantic::RValue const& rvalue)
+constexpr bool is_typed_rvalue_string(std::string_view rvalue)
 {
     return is_typed_rvalue_a_type(rvalue, "string");
 }

@@ -25,6 +25,7 @@
 #include <fmt/format.h>     // for format
 #include <optional>         // for optional
 #include <string>           // for basic_string, string
+#include <string_view>      // for string_view
 #include <utility>          // for pair
 #include <variant>          // for monostate, variant
 
@@ -66,7 +67,7 @@ using type::semantic::Size;
 using type::semantic::Type;
 using Stack = std::deque<type::semantic::RValue>;
 
-constexpr bool is_vector_lvalue(LValue const& lvalue)
+constexpr bool is_vector_lvalue(std::string_view lvalue)
 {
     return util::contains(lvalue, "[") and util::contains(lvalue, "]");
 }
@@ -129,30 +130,30 @@ class Function
     void set_parameters_from_symbolic_label(Label const& label);
 
   public:
-    constexpr bool is_pointer_parameter(RValue const& parameter) const
+    constexpr bool is_pointer_parameter(std::string_view parameter) const
     {
         using namespace fmt::literals;
         return util::range_contains(
             fmt::format("*{}"_cf, parameter), parameters);
     }
-    constexpr bool is_scalar_parameter(RValue const& parameter) const
+    constexpr bool is_scalar_parameter(std::string_view parameter) const
     {
         return util::range_contains(
             type::from_lvalue_offset(parameter), parameters);
     }
 
-    constexpr bool is_pointer_in_stack_frame(RValue const& rvalue) const
+    constexpr bool is_pointer_in_stack_frame(std::string_view rvalue) const
     {
         return locals.is_pointer(rvalue) or is_pointer_parameter(rvalue);
     }
 
-    constexpr bool is_parameter(RValue const& parameter) const
+    constexpr bool is_parameter(std::string_view parameter) const
     {
         return is_scalar_parameter(parameter) or
                is_pointer_parameter(parameter);
     }
 
-    constexpr int get_index_of_parameter(RValue const& parameter) const
+    constexpr int get_index_of_parameter(std::string_view parameter) const
     {
         for (std::size_t i = 0; i < parameters.size(); i++) {
             if (type::get_unary_rvalue_reference(parameters[i]) ==
@@ -181,7 +182,7 @@ class Function
 /**
  * @brief Whether an lvalue is a local of a stack frame, and not a vector
  */
-[[nodiscard]] constexpr bool local_contains(LValue const& lvalue,
+[[nodiscard]] constexpr bool local_contains(std::string_view lvalue,
     Function const& stack_frame)
 {
     return stack_frame.locals.is_defined(lvalue) and
@@ -191,7 +192,7 @@ class Function
 /**
  * @brief Whether an rvalue is a pointer, an address-of, or a string literal
  */
-[[nodiscard]] constexpr bool is_pointer(RValue const& rvalue,
+[[nodiscard]] constexpr bool is_pointer(std::string_view rvalue,
     Function const& stack_frame)
 {
     return stack_frame.locals.is_pointer(rvalue) or rvalue.starts_with('&') or

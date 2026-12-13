@@ -16,6 +16,7 @@
 #include <credence/map.h>           // for Ordered_Map
 #include <credence/object/vector.h> // for Vector
 #include <credence/types.h>         // for Typed_RValue, Label, Size
+#include <string_view>              // for string_view
 #include <utility>                  // for move
 #include <variant>                  // for variant
 
@@ -74,7 +75,7 @@ class Tagged_Union
     /**
      * @brief Check if a tag is defined in the union
      */
-    [[nodiscard]] constexpr bool is_tag_entry(Label const& entry) const
+    [[nodiscard]] constexpr bool is_tag_entry(std::string_view entry) const
     {
         return entries.contains(entry);
     }

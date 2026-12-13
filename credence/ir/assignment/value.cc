@@ -113,13 +113,11 @@ void insert_union_tag(Context& context, LValue const& lhs, LValue const& rhs)
     }
 
     auto [variable, tag] = type::get_union_identifier_sections(lhs);
-    auto offset = std::string{ type::get_union_tag_offset(lhs) };
+    auto offset = type::get_union_tag_offset(lhs);
     auto& union_variable =
-        context.objects.get_union_variable(std::string{ variable }, frame)
-            .value()
-            .get();
+        context.objects.get_union_variable(variable, frame).value().get();
     if (union_variable.tag != tag) {
-        union_variable.tag = std::string{ tag };
+        union_variable.tag = tag;
         union_variable.data = std::monostate{};
     }
     if (offset.empty()) {

@@ -27,6 +27,7 @@
 #include <optional>         // for optional
 #include <source_location>  // for source_location
 #include <string>           // for basic_string, string
+#include <string_view>      // for string_view
 #include <utility>          // for pair, move
 #include <variant>          // for variant
 
@@ -105,7 +106,7 @@ class Object_Table
     /**
      * @brief Check if a vector is defined in the object table
      */
-    [[nodiscard]] constexpr bool vector_contains(LValue const& lvalue) const
+    [[nodiscard]] constexpr bool vector_contains(std::string_view lvalue) const
     {
         return vectors_.contains(lvalue);
     }
@@ -113,7 +114,7 @@ class Object_Table
     /**
      * @brief Check if a function is defined in the object table
      */
-    [[nodiscard]] bool function_contains(Label const& label) const
+    [[nodiscard]] bool function_contains(std::string_view label) const
     {
         return functions_.contains(label);
     }
@@ -121,12 +122,12 @@ class Object_Table
     /**
      * @brief Get a label's vector definition in the object table
      */
-    [[nodiscard]] Vector& get_vector(Label const& label)
+    [[nodiscard]] Vector& get_vector(std::string_view label)
     {
         credence_assert(vectors_.contains(label));
         return vectors_.at(label);
     }
-    [[nodiscard]] Vector const& get_vector(Label const& label) const
+    [[nodiscard]] Vector const& get_vector(std::string_view label) const
     {
         credence_assert(vectors_.contains(label));
         return vectors_.at(label);
@@ -135,12 +136,12 @@ class Object_Table
     /**
      * @brief Get a function's stack frame by its label
      */
-    [[nodiscard]] constexpr Function& get_stack_frame(Label const& label)
+    [[nodiscard]] constexpr Function& get_stack_frame(std::string_view label)
     {
         credence_assert(functions_.contains(label));
         return functions_.at(label);
     }
-    [[nodiscard]] Function const& get_stack_frame(Label const& label) const
+    [[nodiscard]] Function const& get_stack_frame(std::string_view label) const
     {
         credence_assert(functions_.contains(label));
         return functions_.at(label);
@@ -150,19 +151,18 @@ class Object_Table
      * @brief Check if an rvalue, or an element's vector such as `v[2]`, is a
      * program vector
      */
-    [[nodiscard]] bool is_vector(RValue const& rvalue) const
+    [[nodiscard]] bool is_vector(std::string_view rvalue) const
     {
-        auto label = util::contains(rvalue, "[")
-                         ? type::from_lvalue_offset(rvalue)
-                         : rvalue;
-        return vectors_.contains(label);
+        if (util::contains(rvalue, "["))
+            return vectors_.contains(type::from_lvalue_offset(rvalue));
+        return vectors_.contains(rvalue);
     }
 
     /**
      * @brief Check if an rvalue is a vector, a pointer, or a dereference in
      * a stack frame
      */
-    [[nodiscard]] bool is_vector_or_pointer(RValue const& rvalue,
+    [[nodiscard]] bool is_vector_or_pointer(std::string_view rvalue,
         Function const& stack_frame) const
     {
         return is_vector(rvalue) or is_pointer(rvalue, stack_frame) or
@@ -181,7 +181,7 @@ class Object_Table
         Function const& stack_frame,
         std::source_location const& location =
             std::source_location::current()) const;
-    type::Typed_RValue get_rvalue_at_union_tag(LValue const& lvalue,
+    type::Typed_RValue get_rvalue_at_union_tag(std::string_view lvalue,
         Function const& stack_frame) const;
     Type get_type_from_object_data_type(LValue const& lvalue,
         Function const& stack_frame) const;
@@ -196,7 +196,7 @@ class Object_Table
      */
     [[nodiscard]] constexpr std::optional<
         std::reference_wrapper<Union_Variable>>
-    get_union_variable(LValue const& variable, Function& frame)
+    get_union_variable(std::string_view variable, Function& frame)
     {
         if (frame.union_locals.contains(variable))
             return frame.union_locals.at(variable);
@@ -206,7 +206,7 @@ class Object_Table
     }
     [[nodiscard]] constexpr std::optional<
         std::reference_wrapper<Union_Variable const>>
-    get_union_variable(LValue const& variable, Function const& frame) const
+    get_union_variable(std::string_view variable, Function const& frame) const
     {
         if (frame.union_locals.contains(variable))
             return frame.union_locals.at(variable);
@@ -220,7 +220,8 @@ class Object_Table
      */
     [[nodiscard]] constexpr std::optional<
         std::reference_wrapper<Tagged_Union const>>
-    get_union_of_variable(LValue const& variable, Function const& frame) const
+    get_union_of_variable(std::string_view variable,
+        Function const& frame) const
     {
         auto union_variable = get_union_variable(variable, frame);
         if (!union_variable)
@@ -232,16 +233,14 @@ class Object_Table
      * @brief Check if an lvalue is a union variable's tag, such as `v.text` or
      * `v.pair[0]`
      */
-    [[nodiscard]] constexpr bool is_union_variable(LValue const& lvalue,
+    [[nodiscard]] constexpr bool is_union_variable(std::string_view lvalue,
         Function const& frame) const
     {
         if (!type::is_dot_notation_object_identifier(lvalue))
             return false;
         auto [variable, tag] = type::get_union_identifier_sections(lvalue);
-        auto tagged_union =
-            get_union_of_variable(std::string{ variable }, frame);
-        return tagged_union and
-               tagged_union->get().is_tag_entry(std::string{ tag });
+        auto tagged_union = get_union_of_variable(variable, frame);
+        return tagged_union and tagged_union->get().is_tag_entry(tag);
     }
 
   private:
@@ -254,7 +253,7 @@ class Object_Table
      * @brief Check if a vector is a global, a pointer in the object table's
      * globals
      */
-    [[nodiscard]] bool is_global_vector(Label const& label) const
+    [[nodiscard]] bool is_global_vector(std::string_view label) const
     {
         return vector_contains(label) and globals_.is_pointer(label);
     }
@@ -262,7 +261,7 @@ class Object_Table
     /**
      * @brief Check if a union is defined in the object table
      */
-    [[nodiscard]] bool union_contains(Label const& label) const
+    [[nodiscard]] bool union_contains(std::string_view label) const
     {
         return unions_.contains(label);
     }
@@ -270,7 +269,7 @@ class Object_Table
     /**
      * @brief Get a label's union definition in the object table
      */
-    [[nodiscard]] Tagged_Union const& get_union(Label const& label) const
+    [[nodiscard]] Tagged_Union const& get_union(std::string_view label) const
     {
         credence_assert(unions_.contains(label));
         return unions_.at(label);
@@ -289,13 +288,13 @@ class Object_Table
      * where a union variable's tag like `v.text` is checked by
      * is_union_variable
      */
-    [[nodiscard]] bool is_union(RValue const& rvalue) const
+    [[nodiscard]] bool is_union(std::string_view rvalue) const
     {
         if (!type::is_dot_notation_object_identifier(rvalue))
             return false;
         auto [label, tag] = type::get_union_identifier_sections(rvalue);
-        return unions_.contains(std::string{ label }) and
-               unions_.at(label).get().is_tag_entry(std::string{ tag });
+        return unions_.contains(label) and
+               unions_.at(label).get().is_tag_entry(tag);
     }
 
   public:
