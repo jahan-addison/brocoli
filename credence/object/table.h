@@ -13,16 +13,17 @@
 
 #pragma once
 
-#include <credence/error.h>        // for credence_assert
-#include <credence/map.h>          // for Ordered_Map
-#include <credence/object/frame.h> // for Function, LValue, RValue, Label, Size
-#include <credence/symbol.h>       // for Symbol_Table
+#include <credence/error.h>             // for credence_assert
+#include <credence/map.h>               // for Ordered_Map
+#include <credence/object/definition.h> // for Tagged_Union
+#include <credence/object/frame.h>      // for Function, Union_Variable, LValue
+#include <credence/object/vector.h>     // for Vector, get_storage_size
+#include <credence/symbol.h>            // for Symbol_Table
 #include <credence/types.h> // for Parameters, Address, Typed_RValue, Label
 #include <credence/util.h>  // for contains, AST_Node
 #include <cstddef>          // for size_t
 #include <deque>            // for deque
 #include <functional>       // for reference_wrapper
-#include <numeric>          // for accumulate
 #include <optional>         // for optional
 #include <source_location>  // for source_location
 #include <string>           // for basic_string, string
@@ -34,9 +35,10 @@
  *
  * The vectors, unions, functions, and stack frames of a program, as
  * queryable lvalues and rvalues. hir::Analyzer defines each function,
- * vector, and global, ir::Frame_Visitor defines the labels and locals of each
- * frame and binds the IR to them, and each backend allocates and addresses
- * memory from it, where the record of each function's frame is in frame.h.
+ * vector, union, and global, ir::Frame_Visitor defines the labels and locals of
+ * each frame and binds the IR to them, and each backend allocates and addresses
+ * memory from it. A definition is in definition.h and is const after the HIR,
+ * and each function's frame and its union variables are in frame.h.
  *
  *   union value_t { integer 0, pair (0, 0) };
  *
@@ -54,126 +56,11 @@
  *    Vector of two ints
  *
  *  * a Function "main", with "array" in its locals and "v" of "value_t" in
- *    its union table
+ *    its union locals
  *
  ****************************************************************************/
 
 namespace credence::object {
-
-constexpr Size k_pointer_size{ 8 };
-
-/**
- * @brief Get a typed rvalue's storage size, where a string is its pointer's
- * size and not its literal's length
- *
- *  Examples:
- *
- *    get_storage_size((10:int:4))         // 4
- *    get_storage_size(("hello":string:5)) // 8
- */
-constexpr Size get_storage_size(type::Typed_RValue const& rvalue)
-{
-    return rvalue.type == "string" ? k_pointer_size : rvalue.size;
-}
-
-/**
- * @brief Vector definition map and storage sizes for the object table
- */
-class Vector
-{
-  public:
-    using Label = credence::type::semantic::Label;
-    using Address = credence::type::semantic::Address;
-    using Size = credence::type::semantic::Size;
-    using Entry = std::pair<Label, credence::type::Typed_RValue>;
-    using Storage = Ordered_Map<Label, credence::type::Typed_RValue>;
-
-    static constexpr std::size_t max_size{ 999 };
-
-  public:
-    Vector() = delete;
-    explicit Vector(Label label, Address size_of)
-        : size(size_of)
-        , symbol(std::move(label))
-    {
-    }
-    // move only
-    Vector(Vector const&) = delete;
-    Vector& operator=(Vector const&) = delete;
-    Vector(Vector&&) = default;
-    Vector& operator=(Vector&&) = default;
-
-  public:
-    bool operator==(Vector const&) const = default;
-
-  public:
-    /**
-     * @brief Get the vector data's unpadded storage size, since each backend
-     * aligns it
-     */
-    [[nodiscard]] constexpr Size size_of_data() const
-    {
-        return std::accumulate(data.begin(),
-            data.end(),
-            Size{ 0 },
-            [](Size size, auto const& entry) {
-                return size + get_storage_size(entry.second);
-            });
-    }
-
-  public:
-    Storage data{};
-    int decay_index{ 0 };
-    Size size{ 0 };
-    Label symbol{};
-};
-
-static_assert(std::equality_comparable<Vector>);
-
-/**
- * @brief Tagged union definition with each tag's value, a typed rvalue for a
- * scalar tag or a Vector of a tuple tag's elements
- */
-class Tagged_Union
-{
-  public:
-    using Tag_Entry = std::variant<credence::type::Typed_RValue, Vector>;
-    using Entries = Ordered_Map<Label, Tag_Entry>;
-
-  public:
-    explicit Tagged_Union(Label label)
-        : symbol(std::move(label))
-    {
-    }
-    // move only
-    Tagged_Union(Tagged_Union const&) = delete;
-    Tagged_Union& operator=(Tagged_Union const&) = delete;
-    Tagged_Union(Tagged_Union&&) = default;
-    Tagged_Union& operator=(Tagged_Union&&) = default;
-
-  public:
-    bool operator==(Tagged_Union const&) const = default;
-
-  public:
-    void set_tag_entry(Label const& label,
-        credence::type::Typed_RValue const& entry);
-    void set_tag_entry(Label const& label, Vector entry);
-    [[nodiscard]] Size get_largest_tag_entry() const;
-
-    /**
-     * @brief Check if a tag is defined in the union
-     */
-    [[nodiscard]] constexpr bool is_tag_entry(Label const& entry) const
-    {
-        return entries.contains(entry);
-    }
-
-  public:
-    Label symbol{};
-    Entries entries{};
-};
-
-static_assert(std::equality_comparable<Tagged_Union>);
 
 using Functions = Ordered_Map<std::string, std::reference_wrapper<Function>>;
 using Vectors = Ordered_Map<std::string, std::reference_wrapper<Vector>>;
@@ -260,10 +147,6 @@ class Object_Table
     }
 
     /**
-     * @brief Get a variable's union from the frame's union table, then the
-     * union globals
-     */
-    /**
      * @brief Check if an rvalue, or an element's vector such as `v[2]`, is a
      * program vector
      */
@@ -298,6 +181,8 @@ class Object_Table
         Function const& stack_frame,
         std::source_location const& location =
             std::source_location::current()) const;
+    type::Typed_RValue get_rvalue_at_union_tag(LValue const& lvalue,
+        Function const& stack_frame) const;
     Type get_type_from_object_data_type(LValue const& lvalue,
         Function const& stack_frame) const;
     void set_stack_frame_return_value(RValue const& rvalue,
@@ -305,14 +190,42 @@ class Object_Table
         Stack const& stack);
 
   public:
-    [[nodiscard]] constexpr std::optional<std::reference_wrapper<Tagged_Union>>
+    /**
+     * @brief Get a union variable's record from the frame's union locals, then
+     * the union globals
+     */
+    [[nodiscard]] constexpr std::optional<
+        std::reference_wrapper<Union_Variable>>
+    get_union_variable(LValue const& variable, Function& frame)
+    {
+        if (frame.union_locals.contains(variable))
+            return frame.union_locals.at(variable);
+        if (union_globals_.contains(variable))
+            return union_globals_.at(variable);
+        return std::nullopt;
+    }
+    [[nodiscard]] constexpr std::optional<
+        std::reference_wrapper<Union_Variable const>>
+    get_union_variable(LValue const& variable, Function const& frame) const
+    {
+        if (frame.union_locals.contains(variable))
+            return frame.union_locals.at(variable);
+        if (union_globals_.contains(variable))
+            return union_globals_.at(variable);
+        return std::nullopt;
+    }
+
+    /**
+     * @brief Get a union variable's definition, such as `value_t` of `v`
+     */
+    [[nodiscard]] constexpr std::optional<
+        std::reference_wrapper<Tagged_Union const>>
     get_union_of_variable(LValue const& variable, Function const& frame) const
     {
-        if (frame.union_table.contains(variable))
-            return unions_.at(frame.union_table.at(variable));
-        if (union_globals_.contains(variable))
-            return unions_.at(union_globals_.at(variable));
-        return std::nullopt;
+        auto union_variable = get_union_variable(variable, frame);
+        if (!union_variable)
+            return std::nullopt;
+        return unions_.at(union_variable->get().symbol);
     }
 
     /**
@@ -322,7 +235,7 @@ class Object_Table
     [[nodiscard]] constexpr bool is_union_variable(LValue const& lvalue,
         Function const& frame) const
     {
-        if (not type::is_dot_notation_object_identifier(lvalue))
+        if (!type::is_dot_notation_object_identifier(lvalue))
             return false;
         auto [variable, tag] = type::get_union_identifier_sections(lvalue);
         auto tagged_union =
@@ -357,7 +270,7 @@ class Object_Table
     /**
      * @brief Get a label's union definition in the object table
      */
-    [[nodiscard]] Tagged_Union& get_union(Label const& label)
+    [[nodiscard]] Tagged_Union const& get_union(Label const& label) const
     {
         credence_assert(unions_.contains(label));
         return unions_.at(label);
@@ -368,7 +281,7 @@ class Object_Table
      */
     void set_union_global(LValue const& variable, Label const& label)
     {
-        union_globals_.insert(variable, label);
+        union_globals_.insert(variable, Union_Variable{ label });
     }
 
     /**
@@ -378,7 +291,7 @@ class Object_Table
      */
     [[nodiscard]] bool is_union(RValue const& rvalue) const
     {
-        if (not type::is_dot_notation_object_identifier(rvalue))
+        if (!type::is_dot_notation_object_identifier(rvalue))
             return false;
         auto [label, tag] = type::get_union_identifier_sections(rvalue);
         return unions_.contains(std::string{ label }) and
@@ -400,11 +313,8 @@ class Object_Table
     util::AST_Node const& hoisted_symbols() const { return hoisted_symbols_; }
     Symbol_Table<>& globals() { return globals_; }
     Symbol_Table<> const& globals() const { return globals_; }
-    Ordered_Map<LValue, Label>& union_globals() { return union_globals_; }
-    Ordered_Map<LValue, Label> const& union_globals() const
-    {
-        return union_globals_;
-    }
+    Union_Globals& union_globals() { return union_globals_; }
+    Union_Globals const& union_globals() const { return union_globals_; }
     Data_Section& data() { return data_; }
     Data_Section const& data() const { return data_; }
     Labels& labels() { return labels_; }
@@ -413,7 +323,7 @@ class Object_Table
   private:
     util::AST_Node hoisted_symbols_;
     Symbol_Table<> globals_{};
-    Ordered_Map<LValue, Label> union_globals_{};
+    Union_Globals union_globals_{};
     Functions functions_{};
     Vectors vectors_{};
     Tagged_Unions unions_{};

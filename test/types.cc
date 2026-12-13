@@ -17,10 +17,10 @@ TEST_CASE("types.h: is_valid_identifier")
     CHECK(is_valid_identifier("value_t"));
     CHECK(is_valid_identifier("_t1"));
     CHECK(is_valid_identifier("x"));
-    CHECK(not is_valid_identifier(""));
-    CHECK(not is_valid_identifier("1x"));
-    CHECK(not is_valid_identifier("v.text"));
-    CHECK(not is_valid_identifier("x[0]"));
+    CHECK(!is_valid_identifier(""));
+    CHECK(!is_valid_identifier("1x"));
+    CHECK(!is_valid_identifier("v.text"));
+    CHECK(!is_valid_identifier("x[0]"));
 }
 
 TEST_CASE("types.h: get_subscript_sections")
@@ -38,8 +38,8 @@ TEST_CASE("types.h: is_valid_offset")
     CHECK(is_valid_offset("0"));
     CHECK(is_valid_offset("10"));
     CHECK(is_valid_offset("n"));
-    CHECK(not is_valid_offset(""));
-    CHECK(not is_valid_offset("1x"));
+    CHECK(!is_valid_offset(""));
+    CHECK(!is_valid_offset("1x"));
 }
 
 TEST_CASE("types.h: is_dot_notation_object_identifier")
@@ -48,17 +48,17 @@ TEST_CASE("types.h: is_dot_notation_object_identifier")
     CHECK(is_dot_notation_object_identifier("v.text"));
     CHECK(is_dot_notation_object_identifier("v.pair[0]"));
     CHECK(is_dot_notation_object_identifier("v.pair[n]"));
-    CHECK(not is_dot_notation_object_identifier("x"));
-    CHECK(not is_dot_notation_object_identifier("x[0]"));
-    CHECK(not is_dot_notation_object_identifier(".text"));
-    CHECK(not is_dot_notation_object_identifier("v."));
-    CHECK(not is_dot_notation_object_identifier("2.5"));
-    CHECK(not is_dot_notation_object_identifier("v.pair[]"));
-    CHECK(not is_dot_notation_object_identifier("v.pair[0"));
-    CHECK(not is_dot_notation_object_identifier("v.pair[0][1]"));
-    CHECK(not is_dot_notation_object_identifier("v.pair[1x]"));
-    CHECK(not is_dot_notation_object_identifier("v[0].pair"));
-    CHECK(not is_dot_notation_object_identifier("(\"a.b\":string:3)"));
+    CHECK(!is_dot_notation_object_identifier("x"));
+    CHECK(!is_dot_notation_object_identifier("x[0]"));
+    CHECK(!is_dot_notation_object_identifier(".text"));
+    CHECK(!is_dot_notation_object_identifier("v."));
+    CHECK(!is_dot_notation_object_identifier("2.5"));
+    CHECK(!is_dot_notation_object_identifier("v.pair[]"));
+    CHECK(!is_dot_notation_object_identifier("v.pair[0"));
+    CHECK(!is_dot_notation_object_identifier("v.pair[0][1]"));
+    CHECK(!is_dot_notation_object_identifier("v.pair[1x]"));
+    CHECK(!is_dot_notation_object_identifier("v[0].pair"));
+    CHECK(!is_dot_notation_object_identifier("(\"a.b\":string:3)"));
 }
 
 TEST_CASE("types.h: get_union_identifier_sections")

@@ -13,78 +13,16 @@
 
 #include <credence/ir/visitor.h>
 
-#include <algorithm>                           // for find_if
 #include <credence/error.h>                    // for credence_assert
 #include <credence/ir/assignment/assignment.h> // for is_single_typed_rvalue
 #include <credence/ir/instruction.h>           // for Instruction, Quadruple
 #include <credence/object/table.h>             // for Object_Table, Function
 #include <credence/types.h> // for get_label_as_human_readable
 #include <credence/util.h>  // for str_trim_ws
-#include <iterator>         // for next
 #include <string>           // for basic_string, string
 #include <tuple>            // for get
 
 namespace credence::ir {
-
-void IR_Visitor::visit(Instructions const& instructions)
-{
-    for (instruction_index = 0; instruction_index < instructions.size();
-        instruction_index++) {
-        auto const& instruction = instructions[instruction_index];
-        before_instruction();
-        switch (std::get<Instruction>(instruction)) {
-            case Instruction::FUNC_START:
-                from_func_start_ita(
-                    std::get<1>(instructions[instruction_index - 1]));
-                break;
-            case Instruction::FUNC_END:
-                from_func_end_ita(instruction);
-                break;
-            case Instruction::LABEL:
-                from_label_ita(instruction);
-                break;
-            case Instruction::GOTO:
-                from_goto_ita(instruction);
-                break;
-            case Instruction::LOCL:
-                from_locl_ita(instruction);
-                break;
-            case Instruction::GLOBL:
-                from_globl_ita(instruction);
-                break;
-            case Instruction::IF:
-                from_if_ita(instruction);
-                break;
-            case Instruction::JMP_E:
-                from_jmp_e_ita(instruction);
-                break;
-            case Instruction::PUSH:
-                from_push_ita(instruction);
-                break;
-            case Instruction::POP:
-                from_pop_ita(instruction);
-                break;
-            case Instruction::CALL:
-                from_call_ita(instruction);
-                break;
-            case Instruction::CMP:
-                from_cmp_ita(instruction);
-                break;
-            case Instruction::MOV:
-                from_mov_ita(instruction);
-                break;
-            case Instruction::RETURN:
-                from_return_ita(instruction);
-                break;
-            case Instruction::LEAVE:
-                from_leave_ita(instruction);
-                break;
-            case Instruction::NOOP:
-                break;
-        }
-        after_instruction();
-    }
-}
 
 /**
  * @brief Set function definition label as current frame stack,
@@ -126,8 +64,15 @@ void Frame_Visitor::from_label_ita(Quadruple const& instruction)
  */
 void Frame_Visitor::from_locl_ita(Quadruple const& instruction)
 {
-    auto label = std::get<1>(instruction);
+    using std::get;
+    auto label = get<1>(instruction);
     auto& frame = get_stack_frame();
+
+    // a local union declaration
+    if (!get<2>(instruction).empty())
+        frame.union_locals.insert(
+            label, object::Union_Variable{ get<2>(instruction) });
+
     if (label.starts_with('*'))
         frame.locals.set_symbol_by_name(label.substr(1), "NULL");
     else
@@ -141,6 +86,7 @@ void Frame_Visitor::from_globl_ita(Quadruple const& instruction)
 {
     auto const& label = std::get<1>(instruction);
     auto& frame = get_stack_frame();
+    // a global union variable's record is in the union globals
     frame.locals.set_symbol_by_name(label, type::NULL_RVALUE_LITERAL);
 }
 
@@ -180,22 +126,6 @@ void Frame_Visitor::from_return_ita(Quadruple const& instruction)
         objects_->data().insert(
             type::get_typed_rvalue_from_string(return_rvalue));
     objects_->set_stack_frame_return_value(return_rvalue, frame, stack_);
-}
-
-/**
- * @brief Search the ir instructions in a stack frame for a call instruction
- */
-bool stack_frame_contains_call_instruction(object::Function const& frame,
-    Instructions const& instructions)
-{
-    auto begin = std::next(instructions.begin(),
-        static_cast<std::ptrdiff_t>(frame.address_location[0]));
-    auto end = std::next(instructions.begin(),
-        static_cast<std::ptrdiff_t>(frame.address_location[1]));
-    auto search = std::ranges::find_if(begin, end, [&](Quadruple const& quad) {
-        return std::get<0>(quad) == Instruction::CALL;
-    });
-    return search != end;
 }
 
 } // namespace credence::ir

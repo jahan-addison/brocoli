@@ -31,7 +31,7 @@
 #include <string_view>       // for basic_string_view, string_view
 #include <tuple>             // for get, tuple
 #include <utility>           // for move
-#include <variant>           // for visit
+#include <variant>           // for visit, get_if
 
 /****************************************************************************
  * Object Table
@@ -95,42 +95,37 @@ Vector& Object_Table::set_vector_definition(Label const& label, Address size_of)
 }
 
 /**
- * @brief Set a scalar tag's typed rvalue in the union
+ * @brief Get the value of a union variable's tag, such as `v.real` or
+ * `v.pair[1]`
+ *
+ * A tag that is not the variable's active tag, or a tuple element with no
+ * assignment, is a null rvalue
+ *
+ *  Examples:
+ *
+ *    v.real = (0.4:float:4);
+ *    get_rvalue_at_union_tag("v.real", main)      // (0.4:float:4)
+ *    get_rvalue_at_union_tag("v.integer", main)   // NULL, real is active
  */
-void Tagged_Union::set_tag_entry(Label const& label,
-    credence::type::Typed_RValue const& entry)
+type::Typed_RValue Object_Table::get_rvalue_at_union_tag(LValue const& lvalue,
+    Function const& stack_frame) const
 {
-    entries.insert(label, entry);
-}
-
-/**
- * @brief Set a tuple tag's element Vector, moved into and owned by the union
- */
-void Tagged_Union::set_tag_entry(Label const& label, Vector entry)
-{
-    entries.insert(label, std::move(entry));
-}
-
-/**
- * @brief Get the largest tag's unpadded storage size, which with the active tag
- * is each union variable's storage
- */
-Size Tagged_Union::get_largest_tag_entry() const
-{
-    return std::accumulate(entries.begin(),
-        entries.end(),
-        Size{ 0 },
-        [](Size largest, auto const& entry) {
-            return std::max(largest,
-                std::visit(
-                    util::overload{ [](type::Typed_RValue const& rvalue) {
-                                       return get_storage_size(rvalue);
-                                   },
-                        [](Vector const& vector) {
-                            return vector.size_of_data();
-                        } },
-                    entry.second));
-        });
+    credence_assert(is_union_variable(lvalue, stack_frame));
+    auto [variable, tag] = type::get_union_identifier_sections(lvalue);
+    auto offset = std::string{ type::get_union_tag_offset(lvalue) };
+    auto const& union_variable =
+        get_union_variable(std::string{ variable }, stack_frame).value().get();
+    if (union_variable.tag != tag)
+        return type::NULL_RVALUE_LITERAL;
+    if (offset.empty()) {
+        auto const* rvalue =
+            std::get_if<type::Typed_RValue>(&union_variable.data);
+        return rvalue != nullptr ? *rvalue : type::NULL_RVALUE_LITERAL;
+    }
+    auto const* tuple = std::get_if<Vector>(&union_variable.data);
+    return tuple != nullptr and tuple->data.contains(offset)
+               ? tuple->data.at(offset)
+               : type::NULL_RVALUE_LITERAL;
 }
 
 /**

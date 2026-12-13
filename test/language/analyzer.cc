@@ -4,12 +4,15 @@
 #include <credence/language/hir/analyzer.h>   // for Analyzer
 #include <credence/language/parser.h>         // for Parser
 #include <credence/language/symbol_builder.h> // for Symbol_Builder
+#include <credence/object/table.h>            // for Vector, Tagged_Union
+#include <credence/types.h>                   // for Typed_RValue
 #include <credence/util.h>                    // for STRINGIFY, contains
 #include <easyjson.h>                         // for JSON
 #include <filesystem>                         // for path
 #include <format>                             // for format
 #include <string>                             // for basic_string, string
 #include <string_view>                        // for string_view
+#include <variant>                            // for get
 
 namespace fs = std::filesystem;
 
@@ -35,7 +38,7 @@ struct Analyzer_Fixture
         ast = credence::language::Parser::parse(source);
         auto symbols = credence::language::Symbol_Builder::build(ast);
         auto analyzer = Analyzer{ symbols };
-        analyzer.build_from_definitions(ast);
+        analyzer.define_definitions(ast);
         return analyzer;
     }
 
@@ -96,7 +99,7 @@ TEST_CASE_FIXTURE(Analyzer_Fixture, "Type Checking")
     }
 }
 
-TEST_CASE_FIXTURE(Analyzer_Fixture, "build_from_definitions")
+TEST_CASE_FIXTURE(Analyzer_Fixture, "define_definitions")
 {
     Node ast{};
     auto analyzer = make_analyzer(R"b(
@@ -127,7 +130,7 @@ unit 10;
     REQUIRE(objects->globals().is_defined("unit"));
 }
 
-TEST_CASE_FIXTURE(Analyzer_Fixture, "build_from_vector_definition")
+TEST_CASE_FIXTURE(Analyzer_Fixture, "define_vector_definition")
 {
     CHECK(has_semantic_error(
         "main() { } v [2] 1, 2, 3;", "invalid vector definition"));
@@ -138,7 +141,7 @@ TEST_CASE_FIXTURE(Analyzer_Fixture, "build_from_vector_definition")
     REQUIRE(analyzer.vectors_.at("v").data.at("1").type == "double");
 }
 
-TEST_CASE_FIXTURE(Analyzer_Fixture, "build_global_vector")
+TEST_CASE_FIXTURE(Analyzer_Fixture, "define_global_vector")
 {
     CHECK(has_semantic_error("main() { } v [2] 1, 2; v [1] 3;",
         "identifier is already defined in global scope"));
@@ -150,7 +153,7 @@ TEST_CASE_FIXTURE(Analyzer_Fixture, "build_global_vector")
         "main() { } v [];", "a vector has a size or values"));
 }
 
-TEST_CASE_FIXTURE(Analyzer_Fixture, "build_from_variable_declaration")
+TEST_CASE_FIXTURE(Analyzer_Fixture, "define_variable_declaration")
 {
     Node ast{};
     auto analyzer = make_analyzer("main() { extrn unit; } unit 10;", ast);
@@ -165,7 +168,7 @@ TEST_CASE_FIXTURE(Analyzer_Fixture, "build_from_variable_declaration")
         "identifier is already defined in global scope"));
 }
 
-TEST_CASE_FIXTURE(Analyzer_Fixture, "build_from_union_definition")
+TEST_CASE_FIXTURE(Analyzer_Fixture, "define_union_definition")
 {
     Node ast{};
     auto analyzer = make_analyzer(
@@ -174,6 +177,15 @@ TEST_CASE_FIXTURE(Analyzer_Fixture, "build_from_union_definition")
     REQUIRE(tags.at("ab").front().type == "string");
     REQUIRE(tags.at("cd").front().type == "int");
     REQUIRE(tags.at("list").size() == 2);
+    auto const& entries = analyzer.objects_->get_union("data_t").entries;
+    using Typed_RValue = credence::type::Typed_RValue;
+    REQUIRE(std::get<Typed_RValue>(entries.at("ab")).type == "string");
+    REQUIRE(std::get<Typed_RValue>(entries.at("cd")) ==
+            Typed_RValue{ "0", "int", 4 });
+    auto const& list = std::get<credence::object::Vector>(entries.at("list"));
+    REQUIRE(list.size == 2);
+    REQUIRE(list.data.at("0").type == "int");
+    REQUIRE(list.data.at("1").type == "string");
     CHECK(has_semantic_error(
         "union data_t { ab 0 }; union data_t { cd 0 }; main() { }",
         "union is already defined"));
@@ -183,7 +195,7 @@ TEST_CASE_FIXTURE(Analyzer_Fixture, "build_from_union_definition")
         "union data_t { }; main() { }", "a union has a tag"));
 }
 
-TEST_CASE_FIXTURE(Analyzer_Fixture, "build_from_union_statement")
+TEST_CASE_FIXTURE(Analyzer_Fixture, "check_union_statement")
 {
     Node ast{};
     auto analyzer = make_analyzer(
@@ -197,7 +209,7 @@ TEST_CASE_FIXTURE(Analyzer_Fixture, "build_from_union_statement")
         "identifier is already defined in union declaration"));
 }
 
-TEST_CASE_FIXTURE(Analyzer_Fixture, "build_from_union_declaration")
+TEST_CASE_FIXTURE(Analyzer_Fixture, "define_union_declaration")
 {
     Node ast{};
     auto analyzer = make_analyzer(R"b(
@@ -210,7 +222,7 @@ main() {
 }
 )b",
         ast);
-    REQUIRE(analyzer.objects_->union_globals().at("k") == "data_t");
+    REQUIRE(analyzer.objects_->union_globals().at("k").symbol == "data_t");
     REQUIRE(analyzer.frames_.at("main").unions.at("k") == "data_t");
     CHECK(has_semantic_error(
         "union data_t k; main() { }", "union is not defined"));
@@ -223,7 +235,7 @@ main() {
         "not declared with 'auto' or 'extrn'"));
 }
 
-TEST_CASE_FIXTURE(Analyzer_Fixture, "build_from_function_definition")
+TEST_CASE_FIXTURE(Analyzer_Fixture, "define_function_definition")
 {
     CHECK(has_semantic_error(
         "main() { } main() { }", "function name already exists"));
@@ -238,7 +250,7 @@ TEST_CASE_FIXTURE(Analyzer_Fixture, "build_from_function_definition")
             credence::language::hir::checking::Storage::POINTER);
 }
 
-TEST_CASE_FIXTURE(Analyzer_Fixture, "build_from_auto_statement")
+TEST_CASE_FIXTURE(Analyzer_Fixture, "check_auto_statement")
 {
     CHECK(has_semantic_error(
         "main() { auto x, x; }", "already defined in auto declaration"));
@@ -253,14 +265,14 @@ TEST_CASE_FIXTURE(Analyzer_Fixture, "build_from_auto_statement")
     REQUIRE(frame.vectors.at("v").size == 3);
 }
 
-TEST_CASE_FIXTURE(Analyzer_Fixture, "build_from_extrn_statement")
+TEST_CASE_FIXTURE(Analyzer_Fixture, "check_extrn_statement")
 {
     CHECK(has_semantic_error(
         "main() { extrn v; }", "symbol not defined in global scope"));
     CHECK(get_semantic_error("main() { extrn v; } v 1;").empty());
 }
 
-TEST_CASE_FIXTURE(Analyzer_Fixture, "build_from_label_statement")
+TEST_CASE_FIXTURE(Analyzer_Fixture, "check_label_statement")
 {
     CHECK(has_semantic_error(
         "main() { auto x; a: x = 1; a: x = 2; }", "label is already defined"));
@@ -269,13 +281,13 @@ TEST_CASE_FIXTURE(Analyzer_Fixture, "build_from_label_statement")
             .empty());
 }
 
-TEST_CASE_FIXTURE(Analyzer_Fixture, "build_from_goto_statement")
+TEST_CASE_FIXTURE(Analyzer_Fixture, "check_goto_statement")
 {
     CHECK(has_semantic_error("main() { goto b; }", "label does not exist"));
     CHECK(get_semantic_error("main() { auto x; a: x = 1; goto a; }").empty());
 }
 
-TEST_CASE_FIXTURE(Analyzer_Fixture, "build_from_return_statement")
+TEST_CASE_FIXTURE(Analyzer_Fixture, "check_return_statement")
 {
     // a function may return from more than one statement
     CHECK(get_semantic_error(R"b(
@@ -309,7 +321,7 @@ main() {
         "is not the same type as a previous return"));
 }
 
-TEST_CASE_FIXTURE(Analyzer_Fixture, "build_from_switch_statement")
+TEST_CASE_FIXTURE(Analyzer_Fixture, "check_switch_statement")
 {
     CHECK(has_semantic_error(R"b(
 main() {
@@ -325,7 +337,7 @@ main() {
         "right-hand-side 'x' is not a pointer"));
 }
 
-TEST_CASE_FIXTURE(Analyzer_Fixture, "build_from_while_statement")
+TEST_CASE_FIXTURE(Analyzer_Fixture, "check_while_statement")
 {
     CHECK(has_semantic_error(R"b(
 main() {

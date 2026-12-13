@@ -278,7 +278,7 @@ class Ordered_Map
     constexpr std::size_t index_of(K const& key) const
     {
         auto position = lower_bound(key);
-        if (not is_match(position, key))
+        if (!is_match(position, key))
             throw std::out_of_range("Ordered_Map::at: the key does not exist");
         return *position;
     }

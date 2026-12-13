@@ -13,12 +13,12 @@
 
 #pragma once
 
-#include "assembly.h"              // for Instructions
-#include "credence/ir/ita.h"       // for Quadruple
-#include "memory.h"                // for Memory_Access, Memory_Ac...
-#include <credence/ir/visitor.h>   // for IR_Visitor
-#include <credence/object/table.h> // for Label
-#include <cstddef>                 // for size_t
+#include "assembly.h"                // for Instructions
+#include "credence/ir/ita.h"         // for Quadruple
+#include "memory.h"                  // for Memory_Access, Memory_Ac...
+#include <credence/ir/instruction.h> // for IR_Visitor
+#include <credence/object/table.h>   // for Label
+#include <cstddef>                   // for size_t
 
 /****************************************************************************
  * ARM64 IR Visitor

@@ -34,6 +34,7 @@ namespace credence::ir::assignment {
  *
  *    _t1 = (5:int:4);    // TEMPORARY
  *    x = _t1;            // TEMPORARY_REASSIGNMENT
+ *    v.real = x;         // UNION_SYMBOL
  *    k = &m;             // POINTER_OR_VECTOR
  *    x = (10:int:4);     // VALUE
  */
@@ -46,6 +47,9 @@ Kind get_assignment_kind(Context& context,
         return Kind::TEMPORARY;
     if (rhs.starts_with("_t") or rhs.starts_with("_p"))
         return Kind::TEMPORARY_REASSIGNMENT;
+    if (type::is_dot_notation_object_identifier(lhs) or
+        type::is_dot_notation_object_identifier(rhs))
+        return Kind::UNION_SYMBOL;
     if (context.objects.is_vector_or_pointer(lhs, context.frame) or
         context.objects.is_vector_or_pointer(rhs, context.frame) or
         unary_operator == "&")
@@ -77,6 +81,9 @@ void insert(Context& context, Quadruple const& instruction)
             break;
         case Kind::SCALAR_SYMBOL:
             insert_scalar_symbol(context, lhs, rhs);
+            break;
+        case Kind::UNION_SYMBOL:
+            insert_union_tag(context, lhs, rhs);
             break;
         case Kind::VALUE:
             insert_value(context, lhs, rhs, unary_operator);

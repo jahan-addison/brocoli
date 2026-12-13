@@ -17,15 +17,15 @@
 #include <credence/ir/branch.h>              // for Branch, Last_Branch
 #include <credence/ir/instruction.h>         // for Instruction, make_quadruple
 #include <credence/ir/temporary/temporary.h> // for ast_to_ita_instructions
+#include <credence/language/expression.h>    // for Expression_Transformer
 #include <credence/language/hir/hir.h> // for data_kind_to_string, get_kind_name
-#include <credence/language/lowering.h> // for Lowering
-#include <easyjson.h>                   // for JSON
-#include <fmt/format.h>                 // for format
-#include <matchit.h>                    // for pattern, PatternHelper, match
-#include <stack>                        // for stack
-#include <string>                       // for basic_string, string
-#include <tuple>                        // for get
-#include <variant>                      // for get, holds_alternative
+#include <easyjson.h>                  // for JSON
+#include <fmt/format.h>                // for format
+#include <matchit.h>                   // for pattern, PatternHelper, match
+#include <stack>                       // for stack
+#include <string>                      // for basic_string, string
+#include <tuple>                       // for get
+#include <variant>                     // for get, holds_alternative
 
 namespace credence::ir::statement {
 
@@ -93,7 +93,7 @@ std::string build_from_branch_comparator_rvalue(Context& context,
     Instructions& instructions)
 {
     std::string temp_lvalue{};
-    auto lowered = language::Lowering::lower(
+    auto kind = language::Expression_Transformer::transform(
         block, context.internal_symbols, context.symbols);
     auto comparator_instructions = ast_to_ita_instructions(context.symbols,
         block,
@@ -102,7 +102,7 @@ std::string build_from_branch_comparator_rvalue(Context& context,
         &context.identifier)
                                        .first;
     // a parenthesized rvalue is the rvalue it encloses, e.g. `switch ((x))`
-    auto const* value = &lowered.value;
+    auto const* value = &kind.value;
     while (std::holds_alternative<language::hir::Data_Kind::Pointer>(*value))
         value = &std::get<language::hir::Data_Kind::Pointer>(*value)->value;
     auto const& rvalue = *value;
@@ -187,7 +187,7 @@ Branch_Instructions build_from_case_statement(Context& context,
     auto statements = node["right"].to_deque();
     auto case_statement = detail::make_block_statement(statements);
 
-    auto condition = language::Lowering::lower(
+    auto condition = language::Expression_Transformer::transform(
         node["left"], context.internal_symbols, context.symbols);
 
     predicate_instructions.emplace_back(make_quadruple(Instruction::JMP_E,

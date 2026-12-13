@@ -230,7 +230,7 @@ inline std::string get_backtrace()
     auto trace = std::string{ "\n    Backtrace:\n" };
     for (int i = 0; i < size; i++) {
         auto frame = demangle_frame(symbols[i]);
-        if (not util::contains(frame, "credence::detail::"))
+        if (!util::contains(frame, "credence::detail::"))
             trace += fmt::format("      {}\n", frame);
     }
     std::free(static_cast<void*>(symbols));
@@ -272,7 +272,7 @@ constexpr void assert_impl(std::source_location const& location,
     bool condition,
     std::string_view message = "")
 {
-    if (not condition)
+    if (!condition)
         assert_fail(location, message);
 }
 

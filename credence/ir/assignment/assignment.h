@@ -62,6 +62,7 @@ enum class Kind : std::uint8_t
     TEMPORARY_REASSIGNMENT,
     POINTER_OR_VECTOR,
     SCALAR_SYMBOL,
+    UNION_SYMBOL,
     VALUE
 };
 
@@ -139,7 +140,7 @@ constexpr bool is_single_typed_rvalue(RValue const& rvalue)
     int depth{ 0 };
     for (std::size_t i = 0; i < rvalue.size(); i++) {
         if (rvalue[i] == '"' and (i == 0 or rvalue[i - 1] != '\\'))
-            quoted = not quoted;
+            quoted = !quoted;
         else if (quoted)
             continue;
         else if (rvalue[i] == '(')

@@ -451,6 +451,69 @@ main() {
 }
 )b",
         "union 'm' is assigned through a tag"));
+    CHECK(is_valid(R"b(
+union data_t { ab "", cd 0, list (0, "") };
+union other_t { ef 0, gh "" };
+
+main() {
+  union data_t m, n;
+  union other_t o;
+  m.cd = n.cd;
+  m.ab = n.ab;
+  m.cd = o.ef;
+  m.ab = o.gh;
+  m.list[0] = m.cd;
+  m.list[1] = o.gh;
+}
+)b"));
+    CHECK(has_semantic_error(R"b(
+union data_t { cd 0, ll 0.0f };
+
+main() {
+  union data_t m, n;
+  m.ll = n.cd;
+}
+)b",
+        "right-hand-side 'n.cd' with type 'int' is not the type of tag 'm.ll' "
+        "(float)"));
+    CHECK(has_semantic_error(R"b(
+union data_t { ab "", cd 0 };
+union other_t { ef 0 };
+
+main() {
+  union data_t m;
+  union other_t o;
+  m.ab = o.ef;
+}
+)b",
+        "right-hand-side 'o.ef' is not a pointer"));
+    CHECK(has_semantic_error(R"b(
+union data_t { ab "", cd 0 };
+
+main() {
+  union data_t m, n;
+  m.cd = n.ab;
+}
+)b",
+        "left-hand-side 'm.cd' is not a pointer"));
+    CHECK(has_semantic_error(R"b(
+union data_t { ab "", list (0, "") };
+
+main() {
+  union data_t m, n;
+  m.list[0] = n.list[1];
+}
+)b",
+        "left-hand-side 'm.list[0]' is not a pointer"));
+    CHECK(has_semantic_error(R"b(
+union data_t { ab "", list (0, "") };
+
+main() {
+  union data_t m, n;
+  m.ab = n.list;
+}
+)b",
+        "tag 'n.list' is a tuple of 2 values"));
 }
 
 TEST_CASE_FIXTURE(Type_Checker_Fixture, "from_is_expression")

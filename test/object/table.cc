@@ -1,11 +1,13 @@
 #include <doctest/doctest.h> // for ResultBuilder, CHECK, TestCase, TEST_CASE
 
-#include <credence/error.h>        // for Credence_Exception
-#include <credence/object/table.h> // for Object_Table, Tagged_Union, Vector
-#include <credence/types.h>        // for Typed_RValue
-#include <initializer_list>        // for initializer_list
-#include <string>                  // for basic_string, string, to_string
-#include <variant>                 // for get
+#include <credence/error.h> // for Credence_Exception
+#include <credence/object/table.h> // for Object_Table, Tagged_Union, Vector, Union_Variable
+#include <credence/types.h> // for Typed_RValue
+#include <initializer_list> // for initializer_list
+#include <string>           // for basic_string, string, to_string
+#include <type_traits>      // for is_same_v
+#include <utility>          // for move
+#include <variant>          // for get
 
 using namespace credence::object;
 using credence::type::Typed_RValue;
@@ -96,6 +98,9 @@ TEST_CASE("object/table.cc: Object_Table::set_union_definition")
     CHECK(value_t.symbol == "value_t");
     CHECK(table.union_contains("value_t"));
     CHECK(&table.get_union("value_t") == &value_t);
+    // a definition is const after the HIR
+    static_assert(std::is_same_v<decltype(table.get_union("value_t")),
+        Tagged_Union const&>);
 
     // each definition keeps its address as more definitions are inserted
     auto& option_t = table.set_union_definition("option_t");
@@ -122,7 +127,7 @@ TEST_CASE("object/table.h: Tagged_Union::is_tag_entry")
     set_value_t(value_t);
     CHECK(value_t.is_tag_entry("text"));
     CHECK(value_t.is_tag_entry("pair"));
-    CHECK(not value_t.is_tag_entry("list"));
+    CHECK(!value_t.is_tag_entry("list"));
 }
 
 TEST_CASE("object/table.cc: Tagged_Union::get_largest_tag_entry")
@@ -178,10 +183,10 @@ TEST_CASE("object/table.h: Object_Table::is_union")
     set_value_t(table.set_union_definition("value_t"));
     CHECK(table.is_union("value_t.text"));
     CHECK(table.is_union("value_t.pair"));
-    CHECK(not table.is_union("value_t.list"));
-    CHECK(not table.is_union("option_t.text"));
-    CHECK(not table.is_union("value_t"));
-    CHECK(not table.is_union("x"));
+    CHECK(!table.is_union("value_t.list"));
+    CHECK(!table.is_union("option_t.text"));
+    CHECK(!table.is_union("value_t"));
+    CHECK(!table.is_union("x"));
 }
 
 TEST_CASE("object/table.h: Object_Table::get_union_of_variable")
@@ -189,7 +194,7 @@ TEST_CASE("object/table.h: Object_Table::get_union_of_variable")
     Object_Table table{};
     auto& value_t = table.set_union_definition("value_t");
     auto& main = table.set_function_definition("main");
-    main.union_table.insert("v", "value_t");
+    main.union_locals.insert("v", Union_Variable{ "value_t" });
     table.set_union_global("last", "value_t");
 
     auto local = table.get_union_of_variable("v", main);
@@ -200,8 +205,52 @@ TEST_CASE("object/table.h: Object_Table::get_union_of_variable")
     REQUIRE(global.has_value());
     CHECK(&global.value().get() == &value_t);
 
-    CHECK(not table.get_union_of_variable("w", main).has_value());
-    CHECK(not table.get_union_of_variable("value_t", main).has_value());
+    CHECK(!table.get_union_of_variable("w", main).has_value());
+    CHECK(!table.get_union_of_variable("value_t", main).has_value());
+}
+
+TEST_CASE("object/table.h: Object_Table::get_union_variable")
+{
+    Object_Table table{};
+    set_value_t(table.set_union_definition("value_t"));
+    auto& main = table.set_function_definition("main");
+    main.union_locals.insert("v", Union_Variable{ "value_t" });
+    table.set_union_global("last", "value_t");
+
+    auto local = table.get_union_variable("v", main);
+    REQUIRE(local.has_value());
+    CHECK(&local.value().get() == &main.union_locals.at("v"));
+    CHECK(local.value().get().symbol == "value_t");
+    CHECK(local.value().get().tag.empty());
+
+    auto global = table.get_union_variable("last", main);
+    REQUIRE(global.has_value());
+    CHECK(&global.value().get() == &table.union_globals().at("last"));
+    CHECK(!table.get_union_variable("w", main).has_value());
+}
+
+TEST_CASE("object/table.cc: Object_Table::get_rvalue_at_union_tag")
+{
+    Object_Table table{};
+    set_value_t(table.set_union_definition("value_t"));
+    auto& main = table.set_function_definition("main");
+    main.union_locals.insert("v",
+        Union_Variable{
+            "value_t", "real", Typed_RValue{ "0.4", "float", 4 }
+    });
+    auto pair = Vector{ "pair", 2 };
+    pair.data.insert("1", Typed_RValue{ "5", "int", 4 });
+    main.union_locals.insert(
+        "w", Union_Variable{ "value_t", "pair", std::move(pair) });
+
+    CHECK(table.get_rvalue_at_union_tag("v.real", main) ==
+          Typed_RValue{ "0.4", "float", 4 });
+    CHECK(table.get_rvalue_at_union_tag("v.integer", main) ==
+          credence::type::NULL_RVALUE_LITERAL);
+    CHECK(table.get_rvalue_at_union_tag("w.pair[1]", main) ==
+          Typed_RValue{ "5", "int", 4 });
+    CHECK(table.get_rvalue_at_union_tag("w.pair[0]", main) ==
+          credence::type::NULL_RVALUE_LITERAL);
 }
 
 TEST_CASE("object/table.h: Object_Table::is_union_variable")
@@ -210,7 +259,7 @@ TEST_CASE("object/table.h: Object_Table::is_union_variable")
     set_value_t(table.set_union_definition("value_t"));
     auto& main = table.set_function_definition("main");
     auto& other = table.set_function_definition("other");
-    main.union_table.insert("v", "value_t");
+    main.union_locals.insert("v", Union_Variable{ "value_t" });
     table.set_union_global("last", "value_t");
 
     CHECK(table.is_union_variable("v.text", main));
@@ -218,12 +267,12 @@ TEST_CASE("object/table.h: Object_Table::is_union_variable")
     CHECK(table.is_union_variable("v.pair[n]", main));
     CHECK(table.is_union_variable("last.real", main));
     CHECK(table.is_union_variable("last.real", other));
-    CHECK(not table.is_union_variable("v.text", other));
-    CHECK(not table.is_union_variable("v.list", main));
-    CHECK(not table.is_union_variable("w.text", main));
-    CHECK(not table.is_union_variable("value_t.text", main));
-    CHECK(not table.is_union_variable("v", main));
-    CHECK(not table.is_union_variable("x[0]", main));
+    CHECK(!table.is_union_variable("v.text", other));
+    CHECK(!table.is_union_variable("v.list", main));
+    CHECK(!table.is_union_variable("w.text", main));
+    CHECK(!table.is_union_variable("value_t.text", main));
+    CHECK(!table.is_union_variable("v", main));
+    CHECK(!table.is_union_variable("x[0]", main));
 }
 
 TEST_CASE("object/table.h: Object_Table::get_stack_frame")

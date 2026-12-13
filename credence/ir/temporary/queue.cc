@@ -14,9 +14,9 @@
 #include <credence/ir/temporary/temporary.h>
 
 #include <algorithm>                      // for transform
+#include <credence/language/expression.h> // for Expression_Transformer
 #include <credence/language/hir/hir.h>    // for Data_Kind, data_kind_to_string
 #include <credence/language/literal.h>    // for TYPE_LITERAL, NULL_LITERAL
-#include <credence/language/lowering.h>   // for Lowering
 #include <credence/language/operators.h>  // for Operator, operator_to_s...
 #include <credence/language/precedence.h> // for queue_from_expression_o...
 #include <credence/symbol.h>              // for Symbol_Table
@@ -151,7 +151,7 @@ Instructions queue_to_ita_instructions(
 }
 
 /**
- * @brief Lower an expression statement into the HIR
+ * @brief Transform an expression statement into the HIR
  *
  * An expression statement discards its value, so a post-increment or
  * post-decrement statement is a pre-increment or pre-decrement
@@ -198,9 +198,10 @@ Expression_Instructions ast_to_ita_instructions(Symbol_Table<> const& symbols,
     bool statement)
 {
     auto make_operand = [&](util::AST_Node const& expression) {
-        auto lowered = language::Lowering::lower(expression, details, symbols);
-        return statement ? make_statement_expression(lowered)
-                         : language::hir::make_kind_pointer(lowered.value);
+        auto kind = language::Expression_Transformer::transform(
+            expression, details, symbols);
+        return statement ? make_statement_expression(kind)
+                         : language::hir::make_kind_pointer(kind.value);
     };
     if (node.JSON_type() == util::AST_Node::Class::Array) {
         temporary::Operands operands{};
@@ -227,7 +228,8 @@ Expression_Instructions ast_to_ita_instructions(Symbol_Table<> const& symbols,
 
     } else {
         auto type_pointer = language::hir::make_kind_pointer(
-            language::Lowering::lower(node, details, symbols).value);
+            language::Expression_Transformer::transform(node, details, symbols)
+                .value);
         auto queue = language::precedence::queue_from_expression_operands(
             type_pointer, temporary_index, identifier_index);
         if (queue_dump_stream)

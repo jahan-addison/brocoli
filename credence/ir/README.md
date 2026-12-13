@@ -2,17 +2,17 @@
 
 The intermediate representation (IR) is formalized as a linear four-tuple, named the Instruction Tuple Abstraction (ITA). The ITA comprises a collection of platform-independent instructions that approximate the structure and semantics of a target machine language.
 
-[`ita.cc`](/credence/ir/ita.cc) translates the program's definitions, and [`statement/`](/credence/ir/statement/statement.h) walks each function body statement by statement, a file for each kind of statement. For a statement holding an expression, `ast_to_ita_instructions` in [`temporary/`](/credence/ir/temporary/temporary.h) gets a queue back from `Lowering` and `Shunting_Yard` (see [the language frontend](/credence/language/README.md) for that part), its rvalues in reverse polish form. From there it's constructed by two stacks, an operand stack and a temporary stack: the operand stack is derived from that queue, and the temporary stack serves to decouple operands, enabling data types to be encoded within a three- or four-tuple framework. The two stacks are an `Operand_Stacks`, which keeps their order, and the algorithm's details are in [`temporary.h`](/credence/ir/temporary/temporary.h).
+[`ita.cc`](/credence/ir/ita.cc) translates the program's definitions, and [`statement/`](/credence/ir/statement/statement.h) walks each function body statement by statement, a file for each kind of statement. For a statement holding an expression, `ast_to_ita_instructions` in [`temporary/`](/credence/ir/temporary/temporary.h) gets a queue back from `Expression_Transformer` and `Shunting_Yard` (see [the language frontend](/credence/language/README.md) for that part), its rvalues in reverse polish form. From there it's constructed by two stacks, an operand stack and a temporary stack: the operand stack is derived from that queue, and the temporary stack serves to decouple operands, enabling data types to be encoded within a three- or four-tuple framework. The two stacks are an `Operand_Stacks`, which keeps their order, and the algorithm's details are in [`temporary.h`](/credence/ir/temporary/temporary.h).
 
 ## Files
 
-* [`instruction.h`](/credence/ir/instruction.h) - the instruction set, quadruples, temporaries, and labels
+* [`instruction.h`](/credence/ir/instruction.h) - the instruction set, quadruples, temporaries, labels, and the `IR_Visitor`, a `PURE` hook for each instruction that every visitor implements
 * [`branch.h`](/credence/ir/branch.h) - the branch state, the label stack of each `if`, `while`, and `case`
 * [`context.h`](/credence/ir/context.h) - the state the ITA and its statements share
 * [`statement/`](/credence/ir/statement/statement.h) - the statements of a function body, as functions over the context
 * [`ita.h`](/credence/ir/ita.h) - the definitions of a program and each function, and `make_ita_instructions`
 * [`temporary/`](/credence/ir/temporary/temporary.h) - the expressions, from queue to quadruples
-* [`visitor.h`](/credence/ir/visitor.h) - the `IR_Visitor`, a `PURE` hook for each instruction that every visitor implements, and the `Frame_Visitor`, each function's frame in the object table
+* [`visitor.h`](/credence/ir/visitor.h) - the `Frame_Visitor`, each function's frame in the object table
 * [`assignment/`](/credence/ir/assignment/assignment.h) - the typed value of each assignment, determined by its operands, with a handler for each kind
 * [`generator.h`](/credence/ir/generator.h) - `make_ir`, a program's object table and instructions
 

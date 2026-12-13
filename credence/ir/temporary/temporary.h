@@ -146,10 +146,7 @@ class Operand_Stacks
     /**
      * @brief Check if the last value pushed is a temporary
      */
-    bool last_is_temporary() const
-    {
-        return not kinds_.empty() and kinds_.back();
-    }
+    bool last_is_temporary() const { return !kinds_.empty() and kinds_.back(); }
 
     /**
      * @brief Check if the last two values pushed are operands

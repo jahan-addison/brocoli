@@ -79,7 +79,7 @@ RValue lvalue_at_temporary_object_address(LValue const& lvalue,
 {
     auto is_temporary =
         type::is_temporary(lvalue) or util::contains(lvalue, "_p");
-    auto rvalue = not is_temporary ? lvalue
+    auto rvalue = !is_temporary ? lvalue
                   : stack_frame.temporary.contains(lvalue)
                       ? stack_frame.temporary.at(lvalue)
                       : RValue{};

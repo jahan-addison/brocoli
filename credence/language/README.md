@@ -2,7 +2,7 @@
 
 Initially, the source-to-AST step was an entirely separate, older Python project, [augur](https://github.com/jahan-addison/augur). It was built on [Lark](https://github.com/lark-parser/lark) and embedded into credence at runtime via pybind11. This folder is a native C++ replacement for that: a re2c-generated lexer and a hand-written recursive-descent parser. The parser started by producing the exact same JSON AST as augur's [`transformer.py`](https://github.com/jahan-addison/augur/blob/master/augur/transformer.py), so that the rest of the frontend did not need to change, and its AST has since grown with Brocoli - the program node and its declarations, unions, and `is` expressions.
 
-The lexer, symbol builder, literal, HIR, AST lowering, and precedence pieces are comparatively straightforward once you understand the parser's constraints. Here are the passes:
+The lexer, symbol builder, literal, HIR, expression transformer, and precedence pieces are comparatively straightforward once you understand the parser's constraints. Here are the passes:
 
 ```mermaid
 flowchart LR
@@ -16,7 +16,7 @@ flowchart LR
     C -->|ir/ita.cc| D(ITA)
     H --> D
     D --> G(IR instruction)
-    D -.->|ir/temporary.cc| E(Lowering)
+    D -.->|ir/temporary.cc| E(Expression_Transformer)
     E -.->|HIR| F(Shunting_Yard)
     F -.->|queue| G
 
@@ -32,10 +32,10 @@ flowchart LR
     style T fill:#2d2d2d,stroke:#888,color:#fff
 ```
 
-`Lowering` and the `Shunting_Yard` virtual stack machine only ever see rvalue expressions. The ITA's statement functions in [`ir/statement/`](/credence/ir/statement/statement.h) walk the full `AST_Node` tree, statement by statement, and hands each expression to `Lowering` then `Shunting_Yard` to get a queue back. Before the IR, [semantic analysis](#semantic-analysis) walks the same tree.
+`Expression_Transformer` and the `Shunting_Yard` virtual stack machine only ever see rvalue expressions. The ITA's statement functions in [`ir/statement/`](/credence/ir/statement/statement.h) walk the full `AST_Node` tree, statement by statement, and hands each expression to `Expression_Transformer` then `Shunting_Yard` to get a queue back. Before the IR, [semantic analysis](#semantic-analysis) walks the same tree.
 
 
-In hindsight, the Lowering <-> Shunting_Yard pair is a replacement for Pratt Parsing.
+In hindsight, the Expression_Transformer <-> Shunting_Yard pair is a replacement for Pratt Parsing.
 
 
 ## Lexer
@@ -92,12 +92,12 @@ main() {
 }
 ```
 
-Semantically this is `(5 < 4) ? 10 : 1`, but structurally the `4` that completes the `<` comparison ends up as the ternary node's `root`, not as the relation's `right` operand. This isn't a design choice - it's what a 1-token-lookahead parser does when it sees `?` before it's reduced `<`. [`lowering.h`](/credence/language/lowering.h)'s `from_relation_expression_node` already has a branch that unwinds exactly this structure back into `(condition) ? then : else`.
+Semantically this is `(5 < 4) ? 10 : 1`, but structurally the `4` that completes the `<` comparison ends up as the ternary node's `root`, not as the relation's `right` operand. This isn't a design choice - it's what a 1-token-lookahead parser does when it sees `?` before it's reduced `<`. [`expression.h`](/credence/language/expression.h)'s `from_relation_expression_node` already has a branch that unwinds exactly this structure back into `(condition) ? then : else`.
 
 ### Other Weirdness
 
 * A label with whitespace before its `:` (`loop :`) keeps that whitespace as part of its name. The original grammar lexed a label as a single regex token (`NAME [\s]* ":"`) and built its name by slicing off only the trailing `:`, so whatever whitespace preceded it survives.
-* A char literal that is exactly one whitespace character (`' '`) keeps its surrounding quotes in `root`; every other char literal strips them. The original grammar had a second, redundant-looking rule matching a quoted space that never went through the same quote-stripping path as the general case. [`lowering.h`](/credence/language/lowering.h) takes the character inside the quotes, so `' '` is a space.
+* A char literal that is exactly one whitespace character (`' '`) keeps its surrounding quotes in `root`; every other char literal strips them. The original grammar had a second, redundant-looking rule matching a quoted space that never went through the same quote-stripping path as the general case. [`expression.h`](/credence/language/expression.h) takes the character inside the quotes, so `' '` is a space.
 
 ## Unions
 
@@ -186,7 +186,7 @@ if (v is value.pair && v.pair[0] > 0) {
 
 The table also has an entry for each union definition, `union_definition`, each global variable, `variable_declaration`, and each global union variable, `union_declaration`, with the label of its union in `union`.
 
-This is not the `Symbol_Table` template in [`symbol.h`](/credence/symbol.h). That one maps lvalues to their `Literal` per scope, local and global, while `Symbol_Builder` builds the program-wide table handed to `Lowering` and the IR.
+This is not the `Symbol_Table` template in [`symbol.h`](/credence/symbol.h). That one maps lvalues to their `Literal` per scope, local and global, while `Symbol_Builder` builds the program-wide table handed to `Expression_Transformer` and the IR.
 
 ## Literal
 
@@ -218,9 +218,9 @@ Symbol(LValue("x"),
 
 An `is` expression is a `Relation` of `R_IS`. Its right-hand-side is the `LValue` of the tag, `data_t.ab`, or a `Function` of the tag and the lvalue of each local it binds, `data_t.list(a, b)`.
 
-## Lowering
+## Expressions
 
-[`lowering.h`](/credence/language/lowering.h)'s `Lowering` turns an expression `AST_Node` built by `parser.cc` into the HIR - the second pass over that expression, after the parser's tree pass. It checks symbol and value category correctness against storage devices, such as that all lvalues were declared with `auto` or `extrn`.
+[`expression.h`](/credence/language/expression.h)'s `Expression_Transformer` turns an expression `AST_Node` built by `parser.cc` into the HIR, a tree of algebraic data types - the second pass over that expression, after the parser's tree pass. It checks symbol and value category correctness against storage devices, such as that all lvalues were declared with `auto` or `extrn`.
 
 ## Shunting Yard
 
@@ -228,9 +228,9 @@ An `is` expression is a `Relation` of `R_IS`. Its right-hand-side is the `LValue
 
 ## Semantic Analysis
 
-[`analyzer.h`](/credence/language/hir/analyzer.h)'s `Analyzer` walks each definition and statement, defines the [object table](/credence/object/README.md), and reports definition and scope errors. It lowers each expression into the HIR for the [`Type_Checker`](/credence/language/hir/checker.h), which gives the expression a storage and a type in its stack frame.
+[`analyzer.h`](/credence/language/hir/analyzer.h)'s `Analyzer` walks each definition and statement, defines the [object table](/credence/object/README.md), and reports definition and scope errors. It transforms each expression into the HIR for the [`Type_Checker`](/credence/language/hir/checker.h), which gives the expression a storage and a type in its stack frame.
 
-An expression is lowered twice - by the `Analyzer` to type check it, and by the ITA to build its quadruples.
+An expression is transformed twice - by the `Analyzer` to type check it, and by the ITA to build its quadruples.
 
 The `Type_Checker` on an assignment of a scalar to a pointer:
 

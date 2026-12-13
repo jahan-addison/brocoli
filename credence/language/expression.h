@@ -27,17 +27,13 @@
 #include <vector>            // for vector
 
 /****************************************************************************
+ * Expressions
  *
- * Lowering
- *
- * The second pass, Parser::AST_Node -> HIR
- *
- * The Parser produces a right-associative AST_Node tree with no real
- * operator precedence. Lowering turns that tree's expression nodes into
- * the HIR - a tree of the algebraic Data_Kind type from hir.h - checking
- * lvalues against declared storage along the way. Statement and
- * non-expression nodes are out of scope here - Shunting_Yard (precedence.h)
- * is the next pass, fixing precedence over the HIR this class produces.
+ * Transforms the expression nodes of the AST into algebraic data types, a tree
+ * of the Data_Kind type in hir.h. Each literal gets its type and size, and each
+ * name is checked against its declaration. Statements are out of scope here,
+ * and since the Parser's tree is right-associative with no real precedence,
+ * Shunting_Yard (precedence.h) fixes the precedence of the tree next.
  *
  *   Brocoli source:  x = 5 + 3 * 2
  *
@@ -56,27 +52,24 @@
 
 namespace credence::language {
 
-// when set, Lowering::lower prints the HIR of each expression here, as a
-// tree when hir_dump_tree is set, and on one line otherwise
+// when set, transform prints the HIR of each expression here, as a tree when
+// hir_dump_tree is set, and on one line otherwise
 inline std::ostream* hir_dump_stream = nullptr;
 inline bool hir_dump_tree = false;
 
 void dump_hir(hir::Data_Kind::Kind const& kind);
 
 /**
- * @brief
- * Second pass: lowers AST_Node expression nodes into the HIR, the algebraic
- * Data_Kind type in hir.h, checking lvalue declarations along the way.
- *
- * See hir.h for details.
+ * @brief Transformer of expression ast nodes into algebraic data types, the
+ * Data_Kind type in hir.h
  */
-class Lowering
+class Expression_Transformer
 {
 
   public:
-    Lowering(Lowering const&) = delete;
-    Lowering& operator=(Lowering const&) = delete;
-    ~Lowering() = default;
+    Expression_Transformer(Expression_Transformer const&) = delete;
+    Expression_Transformer& operator=(Expression_Transformer const&) = delete;
+    ~Expression_Transformer() = default;
 
   public:
     using Data_Kind = hir::Data_Kind;
@@ -85,7 +78,7 @@ class Lowering
     using Parameters = std::vector<Data_Kind::Pointer>;
 
   public:
-    explicit Lowering(util::AST_Node const& internal_symbols,
+    explicit Expression_Transformer(util::AST_Node const& internal_symbols,
         Symbol_Table<> const& symbols = empty_symbols(),
         Symbol_Table<> const& globals = empty_symbols())
         : internal_symbols_(internal_symbols)
@@ -95,24 +88,25 @@ class Lowering
     }
 
   public:
-    static inline Data_Kind lower(util::AST_Node const& node,
+    static inline Data_Kind transform(util::AST_Node const& node,
         util::AST_Node const& internals,
         Symbol_Table<> const& symbols = {},
         Symbol_Table<> const& globals = {})
     {
-        auto lowering = Lowering{ internals, symbols, globals };
-        auto lowered = lowering.lower_from_node(node);
+        auto transformer =
+            Expression_Transformer{ internals, symbols, globals };
+        auto kind = transformer.transform_from_node(node);
         if (hir_dump_stream)
-            dump_hir(lowered.value);
-        return lowered;
+            dump_hir(kind.value);
+        return kind;
     }
 
   public:
-    Data_Kind lower_from_node(Node const& node);
+    Data_Kind transform_from_node(Node const& node);
 
     inline Data_Kind::Pointer make_expression_pointer_from_ast(Node const& node)
     {
-        return std::make_shared<Data_Kind>(lower_from_node(node));
+        return std::make_shared<Data_Kind>(transform_from_node(node));
     }
 
   public:
@@ -185,7 +179,7 @@ class Lowering
 
   private:
     /**
-     * @brief Get an empty symbol table for a lowering with no scope
+     * @brief Get an empty symbol table for a transformer with no scope
      */
     static Symbol_Table<> const& empty_symbols()
     {
@@ -193,7 +187,7 @@ class Lowering
         return symbols;
     }
 
-    void lowering_error(
+    void expression_error(
         std::string_view message,
         std::string_view symbol,
         std::source_location const& location = std::source_location::current());
@@ -221,7 +215,7 @@ inline hir::Data_Kind::Pointer lower_node_to_hir(util::AST_Node const& node,
     Symbol_Table<> const& globals = {})
 {
     return std::make_shared<hir::Data_Kind>(
-        Lowering::lower(node, internals, symbols, globals));
+        Expression_Transformer::transform(node, internals, symbols, globals));
 }
 
 } // namespace language

@@ -240,7 +240,7 @@ constexpr bool is_bitwise_binary_operator(RValue_Reference rvalue)
 constexpr bool is_bitwise_binary_expression(semantic::RValue const& rvalue)
 {
     auto op = get_binary_expression_operator(rvalue);
-    return not op.empty() and is_bitwise_binary_operator(op);
+    return !op.empty() and is_bitwise_binary_operator(op);
 }
 
 /**
@@ -446,7 +446,7 @@ constexpr bool is_valid_offset(std::string_view offset)
 {
     auto is_digit = [](char c) { return c >= '0' and c <= '9'; };
     return is_valid_identifier(offset) or
-           (not offset.empty() and std::ranges::all_of(offset, is_digit));
+           (!offset.empty() and std::ranges::all_of(offset, is_digit));
 }
 
 /**

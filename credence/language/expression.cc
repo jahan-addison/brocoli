@@ -11,7 +11,7 @@
  * for the full text of these licenses.
  ****************************************************************************/
 
-#include "lowering.h"
+#include "expression.h"
 
 #include "hir/hir.h"         // for make_lvalue, Data_Kind
 #include "literal.h"         // for TYPE_LITERAL, WORD_LITERAL
@@ -32,17 +32,13 @@
 #include <variant>           // for variant
 
 /****************************************************************************
+ * Expressions
  *
- * AST Lowering
- *
- * The second pass, Parser::AST_Node -> HIR
- *
- * The Parser produces a right-associative AST_Node tree with no real
- * operator precedence. Lowering lowers that tree's expression nodes into
- * the HIR - a tree of the algebraic Data_Kind type from hir.h - checking
- * lvalues against declared storage along the way. Statement and
- * non-expression nodes are out of scope here - Shunting_Yard (precedence.h)
- * is the next pass, fixing precedence over the HIR this class produces.
+ * Transforms the expression nodes of the AST into algebraic data types, a tree
+ * of the Data_Kind type in hir.h. Each literal gets its type and size, and each
+ * name is checked against its declaration. Statements are out of scope here,
+ * and since the Parser's tree is right-associative with no real precedence,
+ * Shunting_Yard (precedence.h) fixes the precedence of the tree next.
  *
  *   Brocoli source:  x = 5 + 3 * 2
  *
@@ -76,9 +72,9 @@ void dump_hir(hir::Data_Kind::Kind const& kind)
 namespace m = matchit;
 
 /**
- * @brief Lower an expression ast node into its Data_Kind
+ * @brief Transform an expression ast node into its Data_Kind
  */
-hir::Data_Kind Lowering::lower_from_node(Node const& node)
+hir::Data_Kind Expression_Transformer::transform_from_node(Node const& node)
 {
 
     auto expression = Data_Kind{};
@@ -95,7 +91,7 @@ hir::Data_Kind Lowering::lower_from_node(Node const& node)
 
     if (node_type == "indirect_lvalue" and
         node["left"]["node"].to_string() == "relation_expression")
-        return lower_from_node(from_indirect_relation_node(node));
+        return transform_from_node(from_indirect_relation_node(node));
 
     m::match(node_type)(
         m::pattern | "constant_literal" =
@@ -175,7 +171,8 @@ hir::Data_Kind Lowering::lower_from_node(Node const& node)
  *
  *    relation_expression(+, indirect_lvalue(p), 1)
  */
-Lowering::Node Lowering::from_indirect_relation_node(Node const& node)
+Expression_Transformer::Node
+Expression_Transformer::from_indirect_relation_node(Node const& node)
 {
     auto const& relation = node["left"];
     auto indirect = util::AST::object();
@@ -193,7 +190,8 @@ Lowering::Node Lowering::from_indirect_relation_node(Node const& node)
 /**
  * @brief Build expression from function call expression
  */
-hir::Data_Kind Lowering::from_function_expression_node(Node const& node)
+hir::Data_Kind Expression_Transformer::from_function_expression_node(
+    Node const& node)
 {
     credence_assert_equal(node["node"].to_string(), "function_expression");
     credence_assert(node["right"].to_deque().size() >= 1);
@@ -214,7 +212,8 @@ hir::Data_Kind Lowering::from_function_expression_node(Node const& node)
 /**
  * @brief An expression wrapped in parenthesis, pre-evaluated
  */
-hir::Data_Kind Lowering::from_evaluated_expression_node(Node const& node)
+hir::Data_Kind Expression_Transformer::from_evaluated_expression_node(
+    Node const& node)
 {
     credence_assert_equal(node["node"].to_string(), "evaluated_expression");
     Data_Kind expression{};
@@ -225,7 +224,8 @@ hir::Data_Kind Lowering::from_evaluated_expression_node(Node const& node)
 /**
  * @brief Ternary relation expression
  */
-hir::Data_Kind Lowering::from_ternary_expression_node(Node const& node)
+hir::Data_Kind Expression_Transformer::from_ternary_expression_node(
+    Node const& node)
 {
     Data_Kind expression{};
     Parameters blocks{};
@@ -246,7 +246,7 @@ hir::Data_Kind Lowering::from_ternary_expression_node(Node const& node)
 /**
  * @brief Relation of a union variable and its union's tag, `m is data_t.ab`
  */
-hir::Data_Kind Lowering::from_is_expression_node(Node const& node)
+hir::Data_Kind Expression_Transformer::from_is_expression_node(Node const& node)
 {
     credence_assert_equal(node["node"].to_string(), "is_expression");
     Data_Kind expression{};
@@ -269,7 +269,8 @@ hir::Data_Kind Lowering::from_is_expression_node(Node const& node)
 /**
  * @brief Relation to sum type of operator and chain of expressions
  */
-hir::Data_Kind Lowering::from_relation_expression_node(Node const& node)
+hir::Data_Kind Expression_Transformer::from_relation_expression_node(
+    Node const& node)
 {
     credence_assert_equal(node["node"].to_string(), "relation_expression");
     Data_Kind expression{};
@@ -290,7 +291,8 @@ hir::Data_Kind Lowering::from_relation_expression_node(Node const& node)
 /**
  * @brief Unary operator expression to algebraic pair
  */
-hir::Data_Kind Lowering::from_unary_expression_node(Node const& node)
+hir::Data_Kind Expression_Transformer::from_unary_expression_node(
+    Node const& node)
 {
     using namespace type;
     auto unary_type = node["node"].to_string();
@@ -319,12 +321,12 @@ hir::Data_Kind Lowering::from_unary_expression_node(Node const& node)
             [&] {
                 if (op == "++") {
                     auto rhs = std::make_shared<Data_Kind>(
-                        lower_from_node(node["left"]));
+                        transform_from_node(node["left"]));
                     expression.value = std::make_pair(Operator::PRE_INC, rhs);
 
                 } else if (op == "--") {
                     auto rhs = std::make_shared<Data_Kind>(
-                        lower_from_node(node["left"]));
+                        transform_from_node(node["left"]));
                     expression.value = std::make_pair(Operator::PRE_DEC, rhs);
                 }
             },
@@ -332,12 +334,12 @@ hir::Data_Kind Lowering::from_unary_expression_node(Node const& node)
             [&] {
                 if (op == "++") {
                     auto rhs = std::make_shared<Data_Kind>(
-                        lower_from_node(node["right"]));
+                        transform_from_node(node["right"]));
                     expression.value = std::make_pair(Operator::POST_INC, rhs);
 
                 } else if (op == "--") {
                     auto rhs = std::make_shared<Data_Kind>(
-                        lower_from_node(node["right"]));
+                        transform_from_node(node["right"]));
                     expression.value =
                         std::make_pair(Operator::POST_DEC, std::move(rhs));
                 }
@@ -359,7 +361,8 @@ hir::Data_Kind Lowering::from_unary_expression_node(Node const& node)
 /**
  * @brief Parse assignment expression into pairs of LHS and RHS
  */
-hir::Data_Kind Lowering::from_assignment_expression_node(Node const& node)
+hir::Data_Kind Expression_Transformer::from_assignment_expression_node(
+    Node const& node)
 {
     if (node["left"]["node"].to_string() == "assignment_expression") {
         // pointer indirection assignment:
@@ -371,8 +374,8 @@ hir::Data_Kind Lowering::from_assignment_expression_node(Node const& node)
         auto left_child_node = indirect_node;
         auto right_child_node = node["left"]["right"];
         if (!is_symbol(left_child_node["left"]))
-            lowering_error("identifier of assignment not "
-                           "declared with 'auto' or 'extrn'",
+            expression_error("identifier of assignment not "
+                             "declared with 'auto' or 'extrn'",
                 left_child_node["left"]["root"].to_string());
         auto lhs = from_lvalue_expression_node(left_child_node);
         auto rhs = make_expression_pointer_from_ast(right_child_node);
@@ -389,8 +392,8 @@ hir::Data_Kind Lowering::from_assignment_expression_node(Node const& node)
         auto left_child_node = node["left"];
         auto right_child_node = node["right"];
         if (!is_symbol(left_child_node))
-            lowering_error("identifier of assignment not "
-                           "declared with 'auto' or 'extrn'",
+            expression_error("identifier of assignment not "
+                             "declared with 'auto' or 'extrn'",
                 left_child_node["root"].to_string());
 
         auto lhs = from_lvalue_expression_node(left_child_node);
@@ -405,7 +408,8 @@ hir::Data_Kind Lowering::from_assignment_expression_node(Node const& node)
 /**
  * @brief Parse lvalue expression data types
  */
-hir::Data_Kind::LValue Lowering::from_lvalue_expression_node(Node const& node)
+hir::Data_Kind::LValue Expression_Transformer::from_lvalue_expression_node(
+    Node const& node)
 {
     if (!symbols_.is_defined(node["root"].to_string()) and
         !symbols_.is_defined(node["left"]["root"].to_string()) and
@@ -418,9 +422,9 @@ hir::Data_Kind::LValue Lowering::from_lvalue_expression_node(Node const& node)
         else
             name = node["root"].to_string();
         if (internal_symbols_.has_key(name) and not is_function(name))
-            lowering_error("identifier does not exist in "
-                           "current scope, did you mean "
-                           "to use extrn?",
+            expression_error("identifier does not exist in "
+                             "current scope, did you mean "
+                             "to use extrn?",
                 name);
     }
     Data_Kind::LValue lvalue{};
@@ -431,7 +435,7 @@ hir::Data_Kind::LValue Lowering::from_lvalue_expression_node(Node const& node)
                 if (symbols_.is_pointer(name) or is_member_symbol(name))
                     lvalue = hir::make_lvalue(name);
                 // a function as a value is a word
-                else if (not symbols_.is_defined(name) and is_function(name))
+                else if (!symbols_.is_defined(name) and is_function(name))
                     lvalue = hir::make_lvalue(name, literal::WORD_LITERAL);
                 else
                     lvalue = hir::make_lvalue(
@@ -465,7 +469,8 @@ hir::Data_Kind::LValue Lowering::from_lvalue_expression_node(Node const& node)
 /**
  * @brief Parse constant expression data types
  */
-Lowering::Literal Lowering::from_constant_expression_node(Node const& node)
+Expression_Transformer::Literal
+Expression_Transformer::from_constant_expression_node(Node const& node)
 {
     return m::match(node["node"].to_string())(
         m::pattern | "constant_literal" =
@@ -487,14 +492,15 @@ Lowering::Literal Lowering::from_constant_expression_node(Node const& node)
 /**
  * @brief Parse lvalue to pointer data type
  */
-Lowering::Literal Lowering::from_indirect_identifier_node(Node const& node)
+Expression_Transformer::Literal
+Expression_Transformer::from_indirect_identifier_node(Node const& node)
 {
     credence_assert_equal(node["node"].to_string(), "indirect_lvalue");
     credence_assert(node.has_key("left"));
     if (!is_symbol(node["left"]))
-        lowering_error("indirect identifier not defined, did you "
-                       "forget to declare with "
-                       "auto or extrn?",
+        expression_error("indirect identifier not defined, did you "
+                         "forget to declare with "
+                         "auto or extrn?",
             node["root"].to_string());
 
     return symbols_.get_symbol_by_name(node["left"]["root"].to_string());
@@ -503,13 +509,14 @@ Lowering::Literal Lowering::from_indirect_identifier_node(Node const& node)
 /**
  * @brief Parse fixed-size vector (array) lvalue
  */
-Lowering::Literal Lowering::from_vector_identifier_node(Node const& node)
+Expression_Transformer::Literal
+Expression_Transformer::from_vector_identifier_node(Node const& node)
 {
     credence_assert_equal(node["node"].to_string(), "vector_lvalue");
 
     if (!is_symbol(node))
-        lowering_error("vector not defined, did you forget to declare with "
-                       "auto or extrn? No symbol found",
+        expression_error("vector not defined, did you forget to declare with "
+                         "auto or extrn? No symbol found",
             node["root"].to_string());
 
     return symbols_.get_symbol_by_name(node["root"].to_string());
@@ -518,7 +525,8 @@ Lowering::Literal Lowering::from_vector_identifier_node(Node const& node)
 /**
  * @brief Parse integer literal node into symbols
  */
-Lowering::Literal Lowering::from_integer_literal_node(Node const& node)
+Expression_Transformer::Literal
+Expression_Transformer::from_integer_literal_node(Node const& node)
 {
     credence_assert_equal(node["node"].to_string(), "integer_literal");
     return { static_cast<int>(node["root"].to_int()),
@@ -528,7 +536,8 @@ Lowering::Literal Lowering::from_integer_literal_node(Node const& node)
 /**
  * @brief Parse float literal node into symbols
  */
-Lowering::Literal Lowering::from_float_literal_node(Node const& node)
+Expression_Transformer::Literal Expression_Transformer::from_float_literal_node(
+    Node const& node)
 {
     credence_assert_equal(node["node"].to_string(), "float_literal");
     return { static_cast<float>(node["root"].to_float()),
@@ -538,7 +547,8 @@ Lowering::Literal Lowering::from_float_literal_node(Node const& node)
 /**
  * @brief Parse double literal node into symbols
  */
-Lowering::Literal Lowering::from_double_literal_node(Node const& node)
+Expression_Transformer::Literal
+Expression_Transformer::from_double_literal_node(Node const& node)
 {
     credence_assert_equal(node["node"].to_string(), "double_literal");
     return { static_cast<double>(node["root"].to_float()),
@@ -548,7 +558,8 @@ Lowering::Literal Lowering::from_double_literal_node(Node const& node)
 /**
  * @brief Parse bool literal node into symbols
  */
-Lowering::Literal Lowering::from_bool_literal_node(Node const& node)
+Expression_Transformer::Literal Expression_Transformer::from_bool_literal_node(
+    Node const& node)
 {
     credence_assert_equal(node["node"].to_string(), "bool_literal");
     return { node["root"].to_string() == "true" ? 1 : 0,
@@ -558,7 +569,8 @@ Lowering::Literal Lowering::from_bool_literal_node(Node const& node)
 /**
  * @brief Parse string literal node into symbols
  */
-Lowering::Literal Lowering::from_string_literal_node(Node const& node)
+Expression_Transformer::Literal
+Expression_Transformer::from_string_literal_node(Node const& node)
 {
     credence_assert_equal(node["node"].to_string(), "string_literal");
     auto string_literal = util::unescape_string(node["root"].to_string());
@@ -573,7 +585,8 @@ Lowering::Literal Lowering::from_string_literal_node(Node const& node)
 /**
  * @brief Parse constant literal node into symbols
  */
-Lowering::Literal Lowering::from_constant_literal_node(Node const& node)
+Expression_Transformer::Literal
+Expression_Transformer::from_constant_literal_node(Node const& node)
 {
     credence_assert_equal(node["node"].to_string(), "constant_literal");
     auto constant = node["root"].to_string();
@@ -585,9 +598,9 @@ Lowering::Literal Lowering::from_constant_literal_node(Node const& node)
 }
 
 /**
- * @brief Raise a compile error found while lowering
+ * @brief Raise a compile error in an expression
  */
-inline void Lowering::lowering_error(std::string_view message,
+inline void Expression_Transformer::expression_error(std::string_view message,
     std::string_view symbol,
     std::source_location const& location)
 {

@@ -13,26 +13,28 @@
 
 #pragma once
 
-#include <array>             // for array
-#include <credence/map.h>    // for Ordered_Map
-#include <credence/symbol.h> // for Symbol_Table
-#include <credence/types.h>  // for Parameters, Locals, Labels, Typed_RValue
-#include <credence/util.h>   // for contains, range_contains
-#include <cstddef>           // for size_t
-#include <deque>             // for deque
-#include <fmt/compile.h>     // for operator""_cf
-#include <fmt/format.h>      // for format
-#include <optional>          // for optional
-#include <string>            // for basic_string, string
-#include <utility>           // for pair
+#include <array>                    // for array
+#include <credence/map.h>           // for Ordered_Map
+#include <credence/object/vector.h> // for Vector
+#include <credence/symbol.h>        // for Symbol_Table
+#include <credence/types.h> // for Parameters, Locals, Labels, Typed_RValue
+#include <credence/util.h>  // for contains, range_contains
+#include <cstddef>          // for size_t
+#include <deque>            // for deque
+#include <fmt/compile.h>    // for operator""_cf
+#include <fmt/format.h>     // for format
+#include <optional>         // for optional
+#include <string>           // for basic_string, string
+#include <utility>          // for pair
+#include <variant>          // for monostate, variant
 
 /****************************************************************************
  * Function Frame
  *
  * The record of a function in the object table, where its parameters are
- * defined by the HIR, and its labels, locals, and temporaries are defined and
- * bound by the IR, and the queries of a single frame, such as whether an
- * rvalue is a pointer or what a temporary holds.
+ * defined by the HIR, and its labels, locals, union variables, and
+ * temporaries are defined and bound by the IR, and the queries of a single
+ * frame, such as whether an rvalue is a pointer or what a temporary holds.
  *
  *   add(x, y) {
  *     auto z;
@@ -70,6 +72,32 @@ constexpr bool is_vector_lvalue(LValue const& lvalue)
 }
 
 /**
+ * @brief Union variable of a union definition, and its active tag and value
+ *
+ * A tuple tag's value is a Vector of its elements, and a variable with no
+ * assignment yet has no active tag
+ *
+ *  Examples:
+ *
+ *    union value_t v;    // { "value_t", "", monostate }
+ *    v.real = 0.4f;      // { "value_t", "real", (0.4:float:4) }
+ *    v.pair[1] = 5;      // { "value_t", "pair", Vector {"1": (5:int:4)} }
+ */
+struct Union_Variable
+{
+    using Data = std::variant<std::monostate, type::Typed_RValue, Vector>;
+
+    bool operator==(Union_Variable const&) const = default;
+
+    Label symbol{};
+    Label tag{};
+    Data data{};
+};
+
+using Union_Locals = Ordered_Map<LValue, Union_Variable>;
+using Union_Globals = Ordered_Map<LValue, Union_Variable>;
+
+/**
  * @brief The record of a function frame in the object table, defined by the
  * HIR and then bound by the IR for the backends to read
  *
@@ -82,7 +110,6 @@ class Function
 {
   public:
     using Return_RValue = std::optional<std::pair<RValue, RValue>>;
-    using Union_Table = Ordered_Map<LValue, Label>;
 
   public:
     static constexpr int max_depth = 999;
@@ -142,7 +169,7 @@ class Function
     // defined and bound by the IR
     Labels labels{};
     Locals locals{};
-    Union_Table union_table{};
+    Union_Locals union_locals{};
 
   public:
     // bound by the IR, and read by the backends

@@ -5,10 +5,12 @@
 #include <credence/ir/generator.h>             // for make_ir, emit
 #include <credence/ir/ita.h>     // for Instruction, Quadruple, emit_to, emit
 #include <credence/ir/visitor.h> // for Frame_Visitor
-#include <credence/language/hir/analyzer.h> // for Analyzer
-#include <credence/map.h>                   // for Ordered_Map
-#include <credence/object/table.h>          // for Object, Function, Vector
-#include <credence/symbol.h>                // for Symbol_Table
+#include <credence/language/hir/analyzer.h>   // for Analyzer
+#include <credence/language/parser.h>         // for Parser
+#include <credence/language/symbol_builder.h> // for Symbol_Builder
+#include <credence/map.h>                     // for Ordered_Map
+#include <credence/object/table.h>            // for Object, Function, Vector
+#include <credence/symbol.h>                  // for Symbol_Table
 #include <credence/types.h> // for is_unary_expression, get_unary_operator
 #include <credence/util.h>  // for AST_Node, STRINGIFY, AST
 #include <cstddef>          // for size_t
@@ -25,6 +27,7 @@
 #include <test/fixture.h>   // for load_json_fixture
 #include <tuple>            // for get, tuple
 #include <utility>          // for get
+#include <variant>          // for get
 
 namespace fs = std::filesystem;
 
@@ -116,7 +119,7 @@ TEST_CASE_FIXTURE(Frame_Fixture, "from_locl_ita")
     REQUIRE(locals.addr_.contains("ptr"));
 }
 
-TEST_CASE_FIXTURE(Frame_Fixture, "build_vector_definitions_from_globals")
+TEST_CASE_FIXTURE(Frame_Fixture, "define_vector_definitions_from_globals")
 {
     auto ast = credence::test::load_json_fixture(
         "ir/visitor/vector_definitions_from_globals");
@@ -564,4 +567,47 @@ TEST_CASE("get_typed_rvalue_from_string")
     REQUIRE(test6_2 == "string");
     REQUIRE(
         test6_3 == std::string{ "hello this is a very long string" }.size());
+}
+
+TEST_CASE_FIXTURE(Frame_Fixture, "insert_union_tag")
+{
+    using credence::object::Vector;
+    using credence::type::Typed_RValue;
+    auto ast = credence::language::Parser::parse(R"b(
+union data_t { ab "", cd 0, list (0, "") };
+union data_t g;
+arr[3] 1, 2, 3;
+
+main() {
+  extrn g, arr;
+  auto x, y;
+  union data_t m, n;
+  x = 4;
+  m.cd = x;
+  n.cd = arr[1];
+  g.list[1] = "hi";
+  g.list[0] = n.cd;
+  m.ab = "text";
+  y = n.cd;
+}
+)b");
+    auto symbols = credence::language::Symbol_Builder::build(ast);
+    auto ir = credence::ir::make_ir(symbols, ast);
+    auto const& main = ir.objects->get_stack_frame("main");
+
+    // m.ab is the active tag after m.cd
+    auto const& m = main.union_locals.at("m");
+    CHECK(m.tag == "ab");
+    CHECK(std::get<Typed_RValue>(m.data).type == "string");
+    CHECK(std::get<Typed_RValue>(main.union_locals.at("n").data) ==
+          Typed_RValue{ "2", "int", 4 });
+    CHECK(main.locals.get_symbol_by_name("y") == Typed_RValue{ "2", "int", 4 });
+
+    // a global union variable is only in the union globals
+    CHECK(!main.union_locals.contains("g"));
+    auto const& g = ir.objects->union_globals().at("g");
+    CHECK(g.tag == "list");
+    auto const& list = std::get<Vector>(g.data);
+    CHECK(list.data.at("0") == Typed_RValue{ "2", "int", 4 });
+    CHECK(list.data.at("1").type == "string");
 }

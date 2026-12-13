@@ -112,5 +112,5 @@ TEST_CASE("from_rvalue_binary_expression")
     CHECK(rhs == R"(("a b":string:3))");
     CHECK(op == "==");
     CHECK(is_binary_expression(R"(("a b":string:3) != ("a  c":string:4))"));
-    CHECK(not is_binary_expression(R"(("m is %d":string:7))"));
+    CHECK(!is_binary_expression(R"(("m is %d":string:7))"));
 }

@@ -168,7 +168,8 @@ void insert_dereference(Context& context,
     // a pointer parameter's pointee has no storage in the table
     if (!type::is_dereference_expression(lvalue) and
         frame.is_parameter(type::get_unary_rvalue_reference(rvalue))) {
-        frame.locals.set_symbol_by_name(lhs_lvalue, { rvalue, "word", 4UL });
+        frame.locals.set_symbol_by_name(
+            lhs_lvalue, { rvalue, "word", sizeof(void*) });
         return;
     }
     frame.locals.set_symbol_by_name(lhs_lvalue, rvalue);

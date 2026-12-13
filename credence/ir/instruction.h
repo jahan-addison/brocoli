@@ -13,9 +13,12 @@
 
 #pragma once
 
-#include <credence/util.h> // for to_constexpr_string, range_contains
+#include <credence/object/frame.h> // for Function
+#include <credence/types.h>        // for Label, Address
+#include <credence/util.h> // for to_constexpr_string, range_contains, PURE
 #include <cstdint>         // for uint8_t
 #include <deque>           // for deque
+#include <memory>          // for shared_ptr
 #include <sstream>         // for basic_ostream, ostringstream
 #include <string>          // for basic_string, string
 #include <tuple>           // for tuple, get, make_tuple
@@ -25,7 +28,9 @@
  * ITA Instructions
  *
  * The instruction set of the ITA, as quadruples of an instruction and up to
- * three operands. Temporaries and labels are named from a counter.
+ * three operands. Temporaries and labels are named from a counter, and the
+ * IR visitor, which the frame visitor and each backend implement, has a hook
+ * for each instruction.
  *
  *  Example:
  *
@@ -212,6 +217,64 @@ constexpr std::string get_lvalue_from_mov_quadruple(
 {
     return std::get<1>(instruction);
 }
+
+bool stack_frame_contains_call_instruction(object::Function const& frame,
+    Instructions const& instructions);
+
+using Instructions_PTR = std::shared_ptr<Instructions>;
+
+/**
+ * @brief Visitor of each ITA instruction kind
+ */
+class IR_Visitor
+{
+  public:
+    using Label = type::semantic::Label;
+    using Address = type::semantic::Address;
+
+  public:
+    IR_Visitor() = default;
+    IR_Visitor(IR_Visitor const&) = default;
+    IR_Visitor& operator=(IR_Visitor const&) = default;
+    IR_Visitor(IR_Visitor&&) = default;
+    IR_Visitor& operator=(IR_Visitor&&) = default;
+    virtual ~IR_Visitor() = default;
+
+  public:
+    void visit(Instructions const& instructions);
+
+  public:
+    /**
+     * @brief Hooks before and after each instruction
+     */
+    virtual void before_instruction() {}
+    virtual void after_instruction() {}
+
+  public:
+    /**
+     * @brief A hook for each instruction, which every visitor implements
+     */
+    virtual void from_func_start_ita(Label const&) PURE;
+    virtual void from_func_end_ita(Quadruple const&) PURE;
+    virtual void from_label_ita(Quadruple const&) PURE;
+    virtual void from_goto_ita(Quadruple const&) PURE;
+    virtual void from_locl_ita(Quadruple const&) PURE;
+    virtual void from_globl_ita(Quadruple const&) PURE;
+    virtual void from_if_ita(Quadruple const&) PURE;
+    virtual void from_jmp_e_ita(Quadruple const&) PURE;
+    virtual void from_push_ita(Quadruple const&) PURE;
+    virtual void from_pop_ita(Quadruple const&) PURE;
+    virtual void from_call_ita(Quadruple const&) PURE;
+    virtual void from_cmp_ita(Quadruple const&) PURE;
+    virtual void from_mov_ita(Quadruple const&) PURE;
+    virtual void from_return_ita(Quadruple const&) PURE;
+    virtual void from_leave_ita(Quadruple const&) PURE;
+
+    // clang-format off
+  CREDENCE_PROTECTED_UNLESS_TESTED:
+    Address instruction_index{ 0 };
+    // clang-format on
+};
 
 } // namespace ir
 

@@ -14,11 +14,14 @@
 #include <credence/ir/assignment/assignment.h>
 
 #include <credence/error.h>        // for credence_assert
-#include <credence/object/frame.h> // for Function
-#include <credence/object/table.h> // for Object_Table
+#include <credence/object/frame.h> // for Function, Union_Variable
+#include <credence/object/table.h> // for Object_Table, Vector
 #include <credence/types.h>        // for Typed_RValue, get_unary_operator
+#include <credence/util.h>         // for contains
 #include <matchit.h>               // for pattern, PatternHelper, match
+#include <string>                  // for basic_string, string
 #include <string_view>             // for string_view
+#include <variant>                 // for get, holds_alternative, monostate
 
 namespace credence::ir::assignment {
 
@@ -57,6 +60,81 @@ void insert_value(Context& context,
     context.frame.locals.set_symbol_by_name(lhs, rvalue_symbol);
 
     context.objects.data().insert(rvalue_symbol);
+}
+
+/**
+ * @brief Set a union variable's active tag and its value, or a local to the
+ * value of a union variable's tag
+ *
+ * A vector name is its first element, and a vector offset not known at compile
+ * time or a tag that is not the active tag is a null rvalue
+ *
+ *  Examples:
+ *
+ *    v.real = (0.4:float:4);     // v.real is (0.4:float:4)
+ *    v.integer = x;              // v.integer is the value of x
+ *    v.integer = arr[1];         // v.integer is the element of arr at 1
+ *    v.pair[1] = k.integer;      // v.pair[1] is the value of k.integer
+ *    x = v.integer;              // x is the value of v.integer
+ */
+void insert_union_tag(Context& context, LValue const& lhs, LValue const& rhs)
+{
+    auto& frame = context.frame;
+    auto is_vector = [&](LValue const& label) {
+        return context.objects.vector_contains(type::from_lvalue_offset(label));
+    };
+    auto is_union_tag = [&](LValue const& label) {
+        return context.objects.is_union_variable(label, frame);
+    };
+
+    auto rvalue = m::match(rhs)(
+        m::pattern | m::app(type::is_typed_rvalue, true) =
+            [&] { return type::get_typed_rvalue_from_string(rhs); },
+        m::pattern | m::app(is_vector, true) =
+            [&] {
+                auto const& data =
+                    context.objects.get_vector(type::from_lvalue_offset(rhs))
+                        .data;
+                auto offset = util::contains(rhs, "[")
+                                  ? type::from_decay_offset(rhs)
+                                  : "0";
+                return data.contains(offset) ? data.at(offset)
+                                             : type::NULL_RVALUE_LITERAL;
+            },
+        m::pattern | m::app(is_union_tag, true) =
+            [&] { return context.objects.get_rvalue_at_union_tag(rhs, frame); },
+        m::pattern |
+            m::_ = [&] { return frame.locals.get_symbol_by_name(rhs); });
+
+    if (!is_union_tag(lhs)) {
+        if (frame.locals.is_defined(lhs))
+            frame.locals.set_symbol_by_name(lhs, rvalue);
+        return;
+    }
+
+    auto [variable, tag] = type::get_union_identifier_sections(lhs);
+    auto offset = std::string{ type::get_union_tag_offset(lhs) };
+    auto& union_variable =
+        context.objects.get_union_variable(std::string{ variable }, frame)
+            .value()
+            .get();
+    if (union_variable.tag != tag) {
+        union_variable.tag = std::string{ tag };
+        union_variable.data = std::monostate{};
+    }
+    if (offset.empty()) {
+        union_variable.data = rvalue;
+        return;
+    }
+    // a tuple tag's elements, sized from its definition
+    if (!std::holds_alternative<object::Vector>(union_variable.data)) {
+        auto const& definition =
+            context.objects.get_union(union_variable.symbol);
+        auto const& tuple =
+            std::get<object::Vector>(definition.entries.at(union_variable.tag));
+        union_variable.data = object::Vector{ union_variable.tag, tuple.size };
+    }
+    std::get<object::Vector>(union_variable.data).data.insert(offset, rvalue);
 }
 
 /**

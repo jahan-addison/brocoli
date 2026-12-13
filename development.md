@@ -98,7 +98,7 @@ The `#line` directives in `lexer.cc` are relative to the source directory, and t
 
 ## Printing the AST and HIR
 
-The `ast` target prints the AST as JSON, and the `hir` target prints the HIR of each expression on one line, after semantic analysis lowers it. Add `-p` to print either as a tree:
+The `ast` target prints the AST as JSON, and the `hir` target prints the HIR of each expression on one line, after semantic analysis transforms it. Add `-p` to print either as a tree:
 
 ```bash
 credence -t hir -p -o stdout examples/unions.b
@@ -117,7 +117,8 @@ The `hir` target runs semantic analysis and not the IR, so it prints a program t
 ## Vocabulary
 
 * **Pass** - one walk over the program, which reads one representation and produces the next
-* **Lowering** - a pass to a simpler representation, closer to the machine, such as an expression into the HIR, or the AST into the IR
+* **Lowering** - a pass to a simpler representation, closer to the machine, such as the AST into the IR, or the IR into each backend's instructions
+* **Transforming** - turning a tree into another at the same level, such as an expression of the AST into the HIR
 * **HIR** - the tree of one expression, with typed values at its leaves
 * **IR** - the ITA, the quadruples of the whole program
 * **Semantic analysis** - the checks of what a program means, such as that each name is defined and in scope

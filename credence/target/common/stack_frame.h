@@ -13,7 +13,7 @@
 
 #pragma once
 
-#include <credence/ir/visitor.h> // for Frame_Visitor
+#include <credence/ir/instruction.h> // for Instructions_PTR
 #include <credence/object/table.h>
 #include <memory>
 #include <string>

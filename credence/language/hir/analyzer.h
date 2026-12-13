@@ -31,7 +31,7 @@
  * Analyzer
  *
  * Semantic analysis on the HIR. A pass over each definition and statement
- * of a program that lowers its expressions into the HIR and type checks
+ * of a program that transforms its expressions into the HIR and type checks
  * them in their stack frame. The result is the definitions of the object
  * table - vectors, functions, and parameters - that the IR binds to. A
  * global variable is a vector of one element.
@@ -90,44 +90,44 @@ class Analyzer
         Node const& program)
     {
         auto analyzer = Analyzer{ hoisted_symbols };
-        analyzer.build_from_definitions(program);
+        analyzer.define_definitions(program);
         return analyzer.objects_;
     }
 
   public:
-    void build_from_definitions(Node const& node);
+    void define_definitions(Node const& node);
 
     // clang-format off
   CREDENCE_PRIVATE_UNLESS_TESTED:
-    void build_from_function_definition(Node const& node);
-    void build_from_union_definition(Node const& node);
-    void build_from_vector_definition(Node const& node);
-    void build_global_vector(Label const& name,
+    void define_function_definition(Node const& node);
+    void define_union_definition(Node const& node);
+    void define_vector_definition(Node const& node);
+    void define_global_vector(Label const& name,
         std::size_t size,
         Node const& values);
-    void build_vector_definitions_from_symbols();
-    void build_vector_definitions_from_globals();
+    void define_vector_definitions_from_symbols();
+    void define_vector_definitions_from_globals();
     void set_pointer_parameters_from_call_arguments();
     void set_unset_global_values();
 
   CREDENCE_PRIVATE_UNLESS_TESTED:
-    void build_from_declarations(Node const& node);
-    void build_from_variable_declaration(Node const& node);
-    void build_from_union_declaration(Node const& node);
+    void define_declarations(Node const& node);
+    void define_variable_declaration(Node const& node);
+    void define_union_declaration(Node const& node);
 
   CREDENCE_PRIVATE_UNLESS_TESTED:
-    void build_from_statement(Node const& node);
-    void build_from_block_statement(Node const& node);
-    void build_from_auto_statement(Node const& node);
-    void build_from_union_statement(Node const& node);
-    void build_from_extrn_statement(Node const& node);
-    void build_from_if_statement(Node const& node);
-    void build_from_while_statement(Node const& node);
-    void build_from_switch_statement(Node const& node);
-    void build_from_label_statement(Node const& node);
-    void build_from_goto_statement(Node const& node);
-    void build_from_return_statement(Node const& node);
-    void build_from_rvalue_statement(Node const& node);
+    void check_statement(Node const& node);
+    void check_block_statement(Node const& node);
+    void check_auto_statement(Node const& node);
+    void check_union_statement(Node const& node);
+    void check_extrn_statement(Node const& node);
+    void check_if_statement(Node const& node);
+    void check_while_statement(Node const& node);
+    void check_switch_statement(Node const& node);
+    void check_label_statement(Node const& node);
+    void check_goto_statement(Node const& node);
+    void check_return_statement(Node const& node);
+    void check_rvalue_statement(Node const& node);
 
   CREDENCE_PRIVATE_UNLESS_TESTED:
     checking::Value from_expression_node(Node const& node);
@@ -140,10 +140,7 @@ class Analyzer
   private:
     Node const& hoisted_symbols() { return objects_->hoisted_symbols(); }
     Symbol_Table<>& globals() { return objects_->globals(); }
-    Ordered_Map<LValue, Label>& union_globals()
-    {
-        return objects_->union_globals();
-    }
+    object::Union_Globals& union_globals() { return objects_->union_globals(); }
 
     void semantic_error(std::string_view message,
         std::string_view symbol,

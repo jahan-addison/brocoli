@@ -13,12 +13,12 @@
 
 #include "analyzer.h"
 
+#include "../expression.h"         // for Expression_Transformer
 #include "../literal.h"            // for Literal, NULL_LITERAL
-#include "../lowering.h"           // for Lowering
 #include "checker.h"               // for Type_Checker, Value
 #include "hir.h"                   // for data_kind_to_string
 #include <credence/error.h>        // for throw_compiletime_error
-#include <credence/object/table.h> // for Object_Table, Vector
+#include <credence/object/table.h> // for Object_Table, Vector, Tagged_Union
 #include <credence/symbol.h>       // for Symbol_Table
 #include <credence/types.h>        // for get_typed_rvalue_fr...
 #include <credence/util.h>         // for AST_Node
@@ -27,14 +27,15 @@
 #include <fmt/format.h>            // for format
 #include <matchit.h>               // for pattern, match, Pattern...
 #include <string>                  // for basic_string, to_string
-#include <utility>                 // for cmp_not_equal
+#include <utility>                 // for cmp_not_equal, move
 #include <variant>                 // for get
+#include <vector>                  // for vector
 
 /****************************************************************************
  * Analyzer
  *
  * Semantic analysis on the HIR. A pass over each definition and statement
- * of a program that lowers its expressions into the HIR and type checks
+ * of a program that transforms its expressions into the HIR and type checks
  * them in their stack frame. The result is the definitions of the object
  * table - vectors, functions, and parameters - that the IR binds to. A
  * global variable is a vector of one element.
@@ -85,23 +86,23 @@ using checking::Value;
  *  Union definitions are scanned first, then vector definitions and the
  *  declarations, so each function is built with every global
  */
-void Analyzer::build_from_definitions(Node const& node)
+void Analyzer::define_definitions(Node const& node)
 {
     credence_assert_equal(node["node"].to_string(), "program");
     auto definitions = node["left"].array_range();
     for (auto& definition : definitions)
         if (definition["node"].to_string() == "union_definition")
-            build_from_union_definition(definition);
+            define_union_definition(definition);
     for (auto& definition : definitions)
         if (definition["node"].to_string() == "vector_definition")
-            build_from_vector_definition(definition);
+            define_vector_definition(definition);
     if (node.has_key("right"))
-        build_from_declarations(node["right"]);
-    build_vector_definitions_from_symbols();
-    build_vector_definitions_from_globals();
+        define_declarations(node["right"]);
+    define_vector_definitions_from_symbols();
+    define_vector_definitions_from_globals();
     for (auto& definition : definitions)
         if (definition["node"].to_string() == "function_definition")
-            build_from_function_definition(definition);
+            define_function_definition(definition);
     set_pointer_parameters_from_call_arguments();
     set_unset_global_values();
 }
@@ -162,7 +163,7 @@ void Analyzer::set_pointer_parameters_from_call_arguments()
  *    mess[] "too bad", "tough luck";    // size 2
  *    mess[];                            // not allowed, no size or values
  */
-void Analyzer::build_from_vector_definition(Node const& node)
+void Analyzer::define_vector_definition(Node const& node)
 {
     credence_assert_equal(node["node"].to_string(), "vector_definition");
     credence_assert(node.has_key("right"));
@@ -174,13 +175,13 @@ void Analyzer::build_from_vector_definition(Node const& node)
     if (size == 0)
         semantic_error(
             "invalid vector definition, a vector has a size or values", name);
-    build_global_vector(name, size, node["right"]);
+    define_global_vector(name, size, node["right"]);
 }
 
 /**
  * @brief Global vector of a size, and its value types
  */
-void Analyzer::build_global_vector(Label const& name,
+void Analyzer::define_global_vector(Label const& name,
     std::size_t size,
     Node const& values)
 {
@@ -205,8 +206,8 @@ void Analyzer::build_global_vector(Label const& name,
 
     globals().set_symbol_by_name(name, values_at);
     for (auto& child_node : right_child_node.array_range()) {
-        auto rvalue =
-            Lowering::lower(child_node, hoisted_symbols(), symbols_, globals());
+        auto rvalue = Expression_Transformer::transform(
+            child_node, hoisted_symbols(), symbols_, globals());
         values_at.emplace_back(std::get<literal::Literal>(rvalue.value));
     }
     globals().set_symbol_by_name(name, values_at);
@@ -224,13 +225,16 @@ void Analyzer::build_global_vector(Label const& name,
 /**
  * @brief Union definition and each tag's values
  *
+ * A scalar tag is a typed rvalue in the object table's union, and a tuple tag
+ * is a vector of its values
+ *
  *  Examples:
  *
  *    union data_t { ab "", cd 0, list (0, "") };   // allowed
  *    union data_t { ab "", ab 0 };                 // not allowed, ab twice
  *    union data_t { };                             // not allowed, no tags
  */
-void Analyzer::build_from_union_definition(Node const& node)
+void Analyzer::define_union_definition(Node const& node)
 {
     credence_assert_equal(node["node"].to_string(), "union_definition");
     auto name = node["root"].to_string();
@@ -241,6 +245,7 @@ void Analyzer::build_from_union_definition(Node const& node)
     auto& definition = unions_[name];
     if (node["left"].to_deque().empty())
         semantic_error("invalid union definition, a union has a tag", name);
+    auto& tagged_union = objects_->set_union_definition(name);
     for (auto& tag : node["left"].array_range()) {
         auto label = tag["root"].to_string();
         if (definition.tags.contains(label))
@@ -248,19 +253,32 @@ void Analyzer::build_from_union_definition(Node const& node)
                 fmt::format("tag '{}' is already defined in union", label),
                 name);
         auto& values = definition.tags[label];
+        std::vector<credence::type::Typed_RValue> entries{};
         for (auto& constant : tag["left"].array_range()) {
-            auto rvalue = Lowering::lower(
+            auto rvalue = Expression_Transformer::transform(
                 constant, hoisted_symbols(), symbols_, globals());
-            values.emplace_back(checking::get_value_from_literal(
-                std::get<literal::Literal>(rvalue.value)));
+            auto const& literal = std::get<literal::Literal>(rvalue.value);
+            values.emplace_back(checking::get_value_from_literal(literal));
+            auto const& entry = entries.emplace_back(
+                credence::type::get_typed_rvalue_from_string(
+                    data_kind_to_string(literal, false)));
+            objects_->data().insert(entry);
         }
+        if (entries.size() == 1) {
+            tagged_union.set_tag_entry(label, entries.front());
+            continue;
+        }
+        object::Vector tuple{ label, entries.size() };
+        for (std::size_t index = 0; index < entries.size(); index++)
+            tuple.data.insert(std::to_string(index), entries[index]);
+        tagged_union.set_tag_entry(label, std::move(tuple));
     }
 }
 
 /**
  * @brief Function definition, its parameters, and its stack frame
  */
-void Analyzer::build_from_function_definition(Node const& node)
+void Analyzer::define_function_definition(Node const& node)
 {
     credence_assert_equal(node["node"].to_string(), "function_definition");
     auto name = node["root"].to_string();
@@ -322,7 +340,7 @@ void Analyzer::build_from_function_definition(Node const& node)
         }
     }
 
-    build_from_statement(node["right"]);
+    check_statement(node["right"]);
 
     // clear symbols from function scope
     symbols_.clear();
@@ -331,15 +349,15 @@ void Analyzer::build_from_function_definition(Node const& node)
 /**
  * @brief Global variables and global union variables from the declarations
  */
-void Analyzer::build_from_declarations(Node const& node)
+void Analyzer::define_declarations(Node const& node)
 {
     for (auto& declaration : node.array_range()) {
         credence_assert_equal(declaration["node"].to_string(), "declaration");
         m::match(declaration["root"].to_string())(
-            m::pattern | "variable" =
-                [&] { build_from_variable_declaration(declaration); },
             m::pattern |
-                "union" = [&] { build_from_union_declaration(declaration); });
+                "variable" = [&] { define_variable_declaration(declaration); },
+            m::pattern |
+                "union" = [&] { define_union_declaration(declaration); });
     }
 }
 
@@ -355,12 +373,12 @@ void Analyzer::build_from_declarations(Node const& node)
  *    str "puts";     // string
  *    unit;           // unset
  */
-void Analyzer::build_from_variable_declaration(Node const& node)
+void Analyzer::define_variable_declaration(Node const& node)
 {
     credence_assert_equal(node["root"].to_string(), "variable");
     auto name = node["left"].to_string();
     if (!node["right"].to_deque().empty()) {
-        build_global_vector(name, 1, node["right"]);
+        define_global_vector(name, 1, node["right"]);
         return;
     }
     if (globals().is_defined(name) or union_globals().contains(name) or
@@ -409,7 +427,7 @@ void Analyzer::set_unset_global_values()
  * A global union variable is declared in a function with `extrn`, as any
  * global
  */
-void Analyzer::build_from_union_declaration(Node const& node)
+void Analyzer::define_union_declaration(Node const& node)
 {
     credence_assert_equal(node["root"].to_string(), "union");
     auto label = node["left"].to_string();
@@ -428,7 +446,7 @@ void Analyzer::build_from_union_declaration(Node const& node)
 /**
  * @brief Construct table of vector symbols and size allocation
  */
-void Analyzer::build_vector_definitions_from_symbols()
+void Analyzer::define_vector_definitions_from_symbols()
 {
     auto keys = hoisted_symbols().dump_keys();
     for (LValue const& key : keys) {
@@ -444,7 +462,7 @@ void Analyzer::build_vector_definitions_from_symbols()
 /**
  * @brief Construct table of global vectors and their values
  */
-void Analyzer::build_vector_definitions_from_globals()
+void Analyzer::define_vector_definitions_from_globals()
 {
     if (globals().empty())
         return;
@@ -464,39 +482,39 @@ void Analyzer::build_vector_definitions_from_globals()
 }
 
 /**
- * @brief Analyze a statement in the current stack frame
+ * @brief Check a statement in the current stack frame
  */
-void Analyzer::build_from_statement(Node const& node)
+void Analyzer::check_statement(Node const& node)
 {
     m::match(node["root"].to_string())(
-        m::pattern | "block" = [&] { build_from_block_statement(node); },
-        m::pattern | "auto" = [&] { build_from_auto_statement(node); },
-        m::pattern | "union" = [&] { build_from_union_statement(node); },
-        m::pattern | "extrn" = [&] { build_from_extrn_statement(node); },
-        m::pattern | "if" = [&] { build_from_if_statement(node); },
-        m::pattern | "while" = [&] { build_from_while_statement(node); },
-        m::pattern | "switch" = [&] { build_from_switch_statement(node); },
-        m::pattern | "label" = [&] { build_from_label_statement(node); },
-        m::pattern | "goto" = [&] { build_from_goto_statement(node); },
-        m::pattern | "return" = [&] { build_from_return_statement(node); },
-        m::pattern | "rvalue" = [&] { build_from_rvalue_statement(node); },
+        m::pattern | "block" = [&] { check_block_statement(node); },
+        m::pattern | "auto" = [&] { check_auto_statement(node); },
+        m::pattern | "union" = [&] { check_union_statement(node); },
+        m::pattern | "extrn" = [&] { check_extrn_statement(node); },
+        m::pattern | "if" = [&] { check_if_statement(node); },
+        m::pattern | "while" = [&] { check_while_statement(node); },
+        m::pattern | "switch" = [&] { check_switch_statement(node); },
+        m::pattern | "label" = [&] { check_label_statement(node); },
+        m::pattern | "goto" = [&] { check_goto_statement(node); },
+        m::pattern | "return" = [&] { check_return_statement(node); },
+        m::pattern | "rvalue" = [&] { check_rvalue_statement(node); },
         m::pattern | m::_ = [&] {});
 }
 
 /**
- * @brief Analyze each statement in a block
+ * @brief Check each statement in a block
  */
-void Analyzer::build_from_block_statement(Node const& node)
+void Analyzer::check_block_statement(Node const& node)
 {
     credence_assert_equal(node["root"].to_string(), "block");
     for (auto& statement : node["left"].array_range())
-        build_from_statement(statement);
+        check_statement(statement);
 }
 
 /**
  * @brief Declare scalars, vectors, and pointers from an auto statement
  */
-void Analyzer::build_from_auto_statement(Node const& node)
+void Analyzer::check_auto_statement(Node const& node)
 {
     credence_assert(node.has_key("left"));
     auto& frame = get_stack_frame();
@@ -548,7 +566,7 @@ void Analyzer::build_from_auto_statement(Node const& node)
  *    union data_t x;       // not allowed, x is defined
  *    union other_t n;      // not allowed, other_t is not defined
  */
-void Analyzer::build_from_union_statement(Node const& node)
+void Analyzer::check_union_statement(Node const& node)
 {
     credence_assert(node.has_key("right"));
     auto label = node["left"].to_string();
@@ -567,13 +585,13 @@ void Analyzer::build_from_union_statement(Node const& node)
  * @brief Declare global vectors and global union variables in the stack
  * frame from an extrn statement
  */
-void Analyzer::build_from_extrn_statement(Node const& node)
+void Analyzer::check_extrn_statement(Node const& node)
 {
     credence_assert(node.has_key("left"));
     for (auto& ident : node["left"].array_range()) {
         auto name = ident["root"].to_string();
         if (union_globals().contains(name)) {
-            set_union_variable(name, union_globals().at(name));
+            set_union_variable(name, union_globals().at(name).symbol);
             continue;
         }
         if (!globals().is_defined(name))
@@ -583,43 +601,43 @@ void Analyzer::build_from_extrn_statement(Node const& node)
 }
 
 /**
- * @brief Analyze an if statement and its else
+ * @brief Check an if statement and its else
  */
-void Analyzer::build_from_if_statement(Node const& node)
+void Analyzer::check_if_statement(Node const& node)
 {
     from_expression_node(node["left"]);
     auto blocks = node["right"].to_deque();
-    build_from_statement(blocks.at(0));
+    check_statement(blocks.at(0));
     if (!blocks.at(1).is_null())
-        build_from_statement(blocks.at(1));
+        check_statement(blocks.at(1));
 }
 
 /**
- * @brief Analyze a while statement
+ * @brief Check a while statement
  */
-void Analyzer::build_from_while_statement(Node const& node)
+void Analyzer::check_while_statement(Node const& node)
 {
     from_expression_node(node["left"]);
-    build_from_statement(node["right"].to_deque().at(0));
+    check_statement(node["right"].to_deque().at(0));
 }
 
 /**
- * @brief Analyze a switch statement and its cases
+ * @brief Check a switch statement and its cases
  */
-void Analyzer::build_from_switch_statement(Node const& node)
+void Analyzer::check_switch_statement(Node const& node)
 {
     from_expression_node(node["left"]);
     for (auto& case_statement : node["right"].array_range()) {
         from_expression_node(case_statement["left"]);
         for (auto& statement : case_statement["right"].array_range())
-            build_from_statement(statement);
+            check_statement(statement);
     }
 }
 
 /**
  * @brief Declare a label in the current stack frame
  */
-void Analyzer::build_from_label_statement(Node const& node)
+void Analyzer::check_label_statement(Node const& node)
 {
     credence_assert(node.has_key("left"));
     auto label = node["left"].to_deque().front().to_string();
@@ -632,7 +650,7 @@ void Analyzer::build_from_label_statement(Node const& node)
 /**
  * @brief Check that a goto statement's label exists
  */
-void Analyzer::build_from_goto_statement(Node const& node)
+void Analyzer::check_goto_statement(Node const& node)
 {
     credence_assert(node.has_key("left"));
     auto label = node["left"].to_deque().front().to_string();
@@ -646,7 +664,7 @@ void Analyzer::build_from_goto_statement(Node const& node)
  * A function may return from more than one statement, but each return
  * value must be the same type
  */
-void Analyzer::build_from_return_statement(Node const& node)
+void Analyzer::check_return_statement(Node const& node)
 {
     credence_assert(node.has_key("left"));
     auto expressions = get_expression_nodes(node["left"]);
@@ -658,9 +676,10 @@ void Analyzer::build_from_return_statement(Node const& node)
         hoisted_symbols(),
         &call_arguments_ };
     for (auto it = expressions.begin(); it != expressions.end() - 1; it++)
-        checker.from_expression(
-            Lowering::lower(*it, hoisted_symbols(), symbols_, globals()).value);
-    checker.from_return_expression(Lowering::lower(
+        checker.from_expression(Expression_Transformer::transform(
+            *it, hoisted_symbols(), symbols_, globals())
+                .value);
+    checker.from_return_expression(Expression_Transformer::transform(
         expressions.back(), hoisted_symbols(), symbols_, globals())
             .value);
 }
@@ -668,14 +687,14 @@ void Analyzer::build_from_return_statement(Node const& node)
 /**
  * @brief Type check each expression of an rvalue statement
  */
-void Analyzer::build_from_rvalue_statement(Node const& node)
+void Analyzer::check_rvalue_statement(Node const& node)
 {
     credence_assert(node.has_key("left"));
     from_expression_node(node["left"]);
 }
 
 /**
- * @brief Lower and type check an expression node or array of nodes
+ * @brief Transform and type check an expression node or array of nodes
  */
 Value Analyzer::from_expression_node(Node const& node)
 {
@@ -686,8 +705,8 @@ Value Analyzer::from_expression_node(Node const& node)
         hoisted_symbols(),
         &call_arguments_ };
     for (auto const& expression : get_expression_nodes(node))
-        value = checker.from_expression(
-            Lowering::lower(expression, hoisted_symbols(), symbols_, globals())
+        value = checker.from_expression(Expression_Transformer::transform(
+            expression, hoisted_symbols(), symbols_, globals())
                 .value);
     return value;
 }

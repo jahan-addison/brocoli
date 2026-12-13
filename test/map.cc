@@ -13,7 +13,7 @@ using namespace std::literals;
 
 static_assert(Comparable_Key<std::string_view, std::string, std::less<>>);
 static_assert(Comparable_Key<char const*, std::string, std::less<>>);
-static_assert(not Comparable_Key<int, std::string, std::less<>>);
+static_assert(!Comparable_Key<int, std::string, std::less<>>);
 
 static_assert([] {
     Ordered_Map<std::string_view, int> map{};
@@ -76,7 +76,7 @@ TEST_CASE("map.h: Ordered_Map::find")
     CHECK(map.find("y"sv)->second == 20);
     CHECK(map.find("z"sv) == map.end());
     CHECK(map.contains("x"));
-    CHECK(not map.contains("z"sv));
+    CHECK(!map.contains("z"sv));
 }
 
 TEST_CASE("map.h: Ordered_Map::prev")
@@ -97,7 +97,7 @@ TEST_CASE("map.h: Ordered_Map::clear")
     map.clear();
 
     CHECK(map.empty());
-    CHECK(not map.contains("a"));
+    CHECK(!map.contains("a"));
     CHECK(copy.at("a") == 1);
     copy.insert("b", 2);
     CHECK(copy.rbegin()->first == "b");
