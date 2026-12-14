@@ -61,7 +61,7 @@ rule(width) {
   write(1, "\n", 1);
 }
 
-greet(name, count) {
+greet(*name, count) {
   printf("hello, %s, you passed %d argument%s\n", name, count, plural(count));
 }
 
@@ -120,11 +120,11 @@ The following differ from B:
 
 The original B has no types, but Brocoli is strongly typed by type inference. A [semantic pass](/credence/language/hir/analyzer.h) over the HIR gives each variable a storage - a scalar, or a pointer and the type it points to - and a type from its first assignment, such as `int`, `long`, `float`, `double`, `char`, or `string`. Every assignment after it is checked at compile time.
 
-* Uninitialized variables are an internal `null` type until their first assignment
-* A `word` is a representation used on expressions with implementation detail, such as a parameter, a call result, or a binary expression, and is compatible with every type
+* A variable's type is set on its first assignment, and reading a variable before it is initialized is undefined behavior
 * Once a scalar has a type it may not be assigned another, e.g. `x = 10; x = 3.14;` is an error
-* Once a pointer points to a type it may **only** point to that type
-* An assignment through a null pointer, `*m = 5;`, makes `m` a pointer to `int`, and a dereference of `m` before it is a null pointer dereference
+  - A pointer's type is similarly given from its first assignment, such as `*m = 5` or `m = &count` for a pointer to `int`, and reading `*m` before it's initialized is an error
+  - Once a pointer points to a type it may **only** point to that type
+
 * Vector offsets and pointer arithmetic are checked for out-of-range access at compile time
 * A function may return from more than one statement, but each return value must be the same type
 * A string literal, a string element of a vector, and an element of `argv` are pointers
