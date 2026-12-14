@@ -7,7 +7,7 @@ main () {
 }
 
 snide(errno) {
-  auto t;
+  auto *t;
    extrn unit, mess;
    auto u;
    u = unit;

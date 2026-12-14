@@ -13,7 +13,7 @@ _start:
     mov eax, dword ptr [rip + unit]
     mov dword ptr [rbp - 4], eax
     mov rax, qword ptr [rip + mess+8]
-    mov qword ptr [rbp - 12], rax
+    mov qword ptr [rbp - 16], rax
     mov rax, 60
     mov rdi, 0
     syscall

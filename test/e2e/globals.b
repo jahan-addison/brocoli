@@ -22,5 +22,5 @@ bump() {
 }
 
 count 10;
-name;
-total;
+name "";
+total 0;

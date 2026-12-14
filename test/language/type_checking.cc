@@ -1,20 +1,20 @@
 #include <doctest/doctest.h> // for ResultBuilder, CHECK, TestCase
 
-#include <credence/error.h>                   // for Credence_Exception
-#include <credence/language/hir/analyzer.h>   // for Analyzer
-#include <credence/language/hir/checker.h>    // for Type_Checker, Frame
-#include <credence/language/parser.h>         // for Parser
+#include <credence/error.h>                 // for Credence_Exception
+#include <credence/language/hir/analyzer.h> // for Analyzer
+#include <credence/language/hir/type_checking/type_checking.h> // for is_compatible
+#include <credence/language/parser.h>                          // for Parser
 #include <credence/language/symbol_builder.h> // for Symbol_Builder
 #include <credence/util.h>                    // for AST_Node, contains
 #include <easyjson.h>                         // for JSON
 #include <string>                             // for basic_string, string
 #include <string_view>                        // for string_view
 
-struct Type_Checker_Fixture
+struct Type_Checking_Fixture
 {
     using Node = credence::util::AST_Node;
     using Analyzer = credence::language::hir::Analyzer;
-    using Storage = credence::language::hir::checking::Storage;
+    using Storage = credence::language::hir::type_checking::Storage;
 
     /**
      * @brief Get a B program's semantic error, or empty if it has none
@@ -51,27 +51,27 @@ struct Type_Checker_Fixture
 
 TEST_CASE("is_compatible")
 {
-    using credence::language::hir::checking::Type_Checker;
-    CHECK(Type_Checker::is_compatible("int", "int"));
-    CHECK(Type_Checker::is_compatible("null", "double"));
-    CHECK(Type_Checker::is_compatible("int", "null"));
-    CHECK(Type_Checker::is_compatible("word", "int"));
-    CHECK(Type_Checker::is_compatible("int", "word"));
-    CHECK_FALSE(Type_Checker::is_compatible("int", "double"));
-    CHECK_FALSE(Type_Checker::is_compatible("string", "int"));
+    using namespace credence::language::hir::type_checking;
+    CHECK(is_compatible("int", "int"));
+    CHECK(is_compatible("null", "double"));
+    CHECK(is_compatible("int", "null"));
+    CHECK(is_compatible("word", "int"));
+    CHECK(is_compatible("int", "word"));
+    CHECK_FALSE(is_compatible("int", "double"));
+    CHECK_FALSE(is_compatible("string", "int"));
 }
 
 TEST_CASE("is_numeric")
 {
-    using credence::language::hir::checking::Type_Checker;
-    CHECK(Type_Checker::is_numeric("int"));
-    CHECK(Type_Checker::is_numeric("double"));
-    CHECK(Type_Checker::is_numeric("word"));
-    CHECK_FALSE(Type_Checker::is_numeric("null"));
-    CHECK_FALSE(Type_Checker::is_numeric("string"));
+    using namespace credence::language::hir::type_checking;
+    CHECK(is_numeric("int"));
+    CHECK(is_numeric("double"));
+    CHECK(is_numeric("word"));
+    CHECK_FALSE(is_numeric("null"));
+    CHECK_FALSE(is_numeric("string"));
 }
 
-TEST_CASE_FIXTURE(Type_Checker_Fixture, "assign_to_scalar")
+TEST_CASE_FIXTURE(Type_Checking_Fixture, "assign_to_scalar")
 {
     CHECK(is_valid("main() { auto x, y; x = 5; y = x; }"));
     // a literal does not change a scalar's type
@@ -86,7 +86,7 @@ TEST_CASE_FIXTURE(Type_Checker_Fixture, "assign_to_scalar")
         "left-hand-side 'x' is not a pointer"));
 }
 
-TEST_CASE_FIXTURE(Type_Checker_Fixture, "assign_to_scalar: word")
+TEST_CASE_FIXTURE(Type_Checking_Fixture, "assign_to_scalar: word")
 {
     // a binary expression or call result is a word, and a word agrees with
     // every type
@@ -111,7 +111,7 @@ main() {
     CHECK(is_valid("main() { auto x; x = f(); x = 5; } f() { return(1); }"));
 }
 
-TEST_CASE_FIXTURE(Type_Checker_Fixture, "from_assignment_expression")
+TEST_CASE_FIXTURE(Type_Checking_Fixture, "type_check_assignment_expression")
 {
     // a copy of a parameter is a word
     CHECK(is_valid("main() { } f(a) { auto b; b = a; }"));
@@ -122,7 +122,7 @@ TEST_CASE_FIXTURE(Type_Checker_Fixture, "from_assignment_expression")
     CHECK(is_valid("main() { auto x, y; x = y = 2; }"));
 }
 
-TEST_CASE_FIXTURE(Type_Checker_Fixture, "assign_to_pointer")
+TEST_CASE_FIXTURE(Type_Checking_Fixture, "assign_to_pointer")
 {
     CHECK(is_valid("main() { auto *p, *q, x; x = 1; p = &x; q = p; }"));
     CHECK(is_valid("main() { auto *p; p = \"hello\"; }"));
@@ -134,7 +134,7 @@ TEST_CASE_FIXTURE(Type_Checker_Fixture, "assign_to_pointer")
         "main() { auto *p; p = 1; }", "right-hand-side '1' is not a pointer"));
 }
 
-TEST_CASE_FIXTURE(Type_Checker_Fixture, "assign_to_pointer: pointer type")
+TEST_CASE_FIXTURE(Type_Checking_Fixture, "assign_to_pointer: pointer type")
 {
     // once a pointer points to a type, it may only point to that type
     CHECK(has_semantic_error(
@@ -146,7 +146,7 @@ TEST_CASE_FIXTURE(Type_Checker_Fixture, "assign_to_pointer: pointer type")
         "'p' is a pointer to 'int'"));
 }
 
-TEST_CASE_FIXTURE(Type_Checker_Fixture, "assign_to_dereference: null pointer")
+TEST_CASE_FIXTURE(Type_Checking_Fixture, "assign_to_dereference: null pointer")
 {
     // an assignment through a null pointer sets its pointee type
     CHECK(is_valid("main() { auto *m, x; *m = 5; x = *m; }"));
@@ -159,7 +159,7 @@ TEST_CASE_FIXTURE(Type_Checker_Fixture, "assign_to_dereference: null pointer")
         "main() { auto *m, x; x = *m; *m = 5; }", "'m' is a null pointer"));
 }
 
-TEST_CASE_FIXTURE(Type_Checker_Fixture, "assign_to_dereference")
+TEST_CASE_FIXTURE(Type_Checking_Fixture, "assign_to_dereference")
 {
     CHECK(is_valid("main() { auto *p, x; x = 1; p = &x; *p = 2; x = *p; }"));
     CHECK(has_semantic_error("main() { auto *p, x; x = 1; p = &x; *p = 2.5; }",
@@ -173,7 +173,7 @@ TEST_CASE_FIXTURE(Type_Checker_Fixture, "assign_to_dereference")
     CHECK(is_valid("main() { } f(*b) { auto x; x = 2; *b = x; }"));
 }
 
-TEST_CASE_FIXTURE(Type_Checker_Fixture, "assign_to_vector")
+TEST_CASE_FIXTURE(Type_Checking_Fixture, "assign_to_vector")
 {
     CHECK(is_valid("main() { extrn v; v[0] = 5; } v [3] 1, 2, 3;"));
     CHECK(is_valid("main() { auto v[3]; v[0] = 4; v[1] = v[0]; }"));
@@ -189,7 +189,7 @@ strs [3] "hello", "there", "hi";
         "left-hand-side 'strs[1]' with type 'string' is not the same type"));
 }
 
-TEST_CASE_FIXTURE(Type_Checker_Fixture, "get_vector_at_offset")
+TEST_CASE_FIXTURE(Type_Checking_Fixture, "get_vector_at_offset")
 {
     CHECK(has_semantic_error("main() { extrn v; v[3] = 1; } v [3] 1, 2, 3;",
         "invalid out-of-range vector access 'v' at index '3'"));
@@ -214,14 +214,34 @@ mess [3] "too bad", "tough luck", "that sucks";
         "at index '5', the value of 'x'"));
 }
 
-TEST_CASE_FIXTURE(Type_Checker_Fixture, "from_vector_offset")
+TEST_CASE_FIXTURE(Type_Checking_Fixture, "type_check_vector_offset")
 {
     CHECK(is_valid("main() { auto x; extrn v; x = v[1]; } v [2] 1, 2;"));
     CHECK(has_semantic_error(
         "main() { auto x, v[3]; x = v[1]; }", "element at '1' does not exist"));
+    // a string element and an argv element are pointers
+    CHECK(
+        is_valid("main() { auto *s; extrn v; s = v[1]; } v [2] \"a\", \"b\";"));
+    CHECK(is_valid("main(argc, argv) { auto *s; s = argv[1]; }"));
+    CHECK(has_semantic_error(
+        "main() { auto x; extrn v; x = v[1]; } v [2] \"a\", \"b\";",
+        "left-hand-side 'x' is not a pointer"));
+    CHECK(has_semantic_error("main(argc, argv) { auto x; x = argv[1]; }",
+        "left-hand-side 'x' is not a pointer"));
+    CHECK(has_semantic_error(R"b(
+main() {
+  extrn v;
+  print(v[1]);
+}
+print(n) {
+  return(n);
+}
+v [2] "a", "b";
+)b",
+        "invalid argument 'v[1]', parameter 'n' of 'print' is not a pointer"));
     // an offset not known at compile time is the first element's type
     CHECK(is_valid(
-        "main() { } f(i) { auto x; extrn v; x = v[i]; } v [2] \"a\", \"b\";"));
+        "main() { } f(i) { auto *x; extrn v; x = v[i]; } v [2] \"a\", \"b\";"));
     CHECK(is_valid(R"b(
 main() {
   auto i, x, v[3];
@@ -235,7 +255,7 @@ main() {
 )b"));
 }
 
-TEST_CASE_FIXTURE(Type_Checker_Fixture, "from_increment_expression")
+TEST_CASE_FIXTURE(Type_Checking_Fixture, "type_check_increment_expression")
 {
     CHECK(is_valid("main() { auto x; x = 1; x++; }"));
     CHECK(is_valid("main() { auto x, y; x = 1; y = x + 1; y--; }"));
@@ -245,7 +265,7 @@ TEST_CASE_FIXTURE(Type_Checker_Fixture, "from_increment_expression")
     CHECK(is_valid("main() { auto *p, x; x = 1; p = &x; p++; }"));
 }
 
-TEST_CASE_FIXTURE(Type_Checker_Fixture, "from_address_of_expression")
+TEST_CASE_FIXTURE(Type_Checking_Fixture, "type_check_address_of_expression")
 {
     CHECK(is_valid("main() { auto *p; extrn v; p = &v[1]; } v [2] 1, 2;"));
     CHECK(is_valid("main() { auto *p, *q; q = \"x\"; p = &q; }"));
@@ -254,7 +274,7 @@ TEST_CASE_FIXTURE(Type_Checker_Fixture, "from_address_of_expression")
         "'&v[1]' is a pointer to a string pointer"));
 }
 
-TEST_CASE_FIXTURE(Type_Checker_Fixture, "from_dereference")
+TEST_CASE_FIXTURE(Type_Checking_Fixture, "type_check_dereference")
 {
     CHECK(is_valid(R"b(
 main() {
@@ -275,7 +295,7 @@ main() {
     CHECK(is_valid("main() { } f(*a) { auto b; b = *a; }"));
 }
 
-TEST_CASE_FIXTURE(Type_Checker_Fixture, "from_unary_expression")
+TEST_CASE_FIXTURE(Type_Checking_Fixture, "type_check_unary_expression")
 {
     // the parser nests "*p + 1" as "*(p + 1)", the dereference applies to p
     CHECK(is_valid("main() { auto x, *p; x = 1; p = &x; x = *p + 1; }"));
@@ -284,7 +304,7 @@ TEST_CASE_FIXTURE(Type_Checker_Fixture, "from_unary_expression")
     CHECK(is_valid("main() { auto x; x = 1; x = -x; x = ~x; x = !x; }"));
 }
 
-TEST_CASE_FIXTURE(Type_Checker_Fixture, "from_union_member")
+TEST_CASE_FIXTURE(Type_Checking_Fixture, "type_check_union_member")
 {
     CHECK(is_valid(R"b(
 union data_t { ab "", cd 0, list (0, "") };
@@ -339,7 +359,7 @@ main() {
         "invalid use of union 'm'"));
 }
 
-TEST_CASE_FIXTURE(Type_Checker_Fixture, "assign_to_union_member")
+TEST_CASE_FIXTURE(Type_Checking_Fixture, "assign_to_union_member")
 {
     CHECK(is_valid(R"b(
 union data_t { ab "", cd 0, ll 0.0f, list (0, "") };
@@ -516,7 +536,7 @@ main() {
         "tag 'n.list' is a tuple of 2 values"));
 }
 
-TEST_CASE_FIXTURE(Type_Checker_Fixture, "from_is_expression")
+TEST_CASE_FIXTURE(Type_Checking_Fixture, "type_check_is_expression")
 {
     CHECK(is_valid(R"b(
 union data_t { ab "", cd 0 };
@@ -553,7 +573,7 @@ main() {
         "left-hand-side 'm.cd' is not a union variable"));
 }
 
-TEST_CASE_FIXTURE(Type_Checker_Fixture, "get_union_tag")
+TEST_CASE_FIXTURE(Type_Checking_Fixture, "get_union_tag")
 {
     CHECK(has_semantic_error(R"b(
 union data_t { ab "", cd 0 };
@@ -574,4 +594,74 @@ main() {
 }
 )b",
         "invalid use of union definition 'data_t'"));
+}
+
+TEST_CASE_FIXTURE(Type_Checking_Fixture, "type_check_function_expression")
+{
+    CHECK(is_valid(R"b(
+main(argc, argv) {
+  auto *m, v[2], x;
+  m = "pointer";
+  x = 5;
+  show("hi");
+  show(m);
+  show(argv[1]);
+  show(v);
+  print(x);
+  print(x + 1);
+  show(print(x));
+}
+show(*s) {
+  print2(s);
+}
+print2(*t) {
+  return(t);
+}
+print(n) {
+  return(n);
+}
+)b"));
+    CHECK(has_semantic_error(R"b(
+main() {
+  show("hi");
+}
+show(s) {
+  return(s);
+}
+)b",
+        "invalid argument 'hi', parameter 's' of 'show' is not a pointer"));
+    CHECK(has_semantic_error(R"b(
+main() {
+  auto *m;
+  m = "pointer";
+  show(m);
+}
+show(*s) {
+  print2(s);
+}
+print2(t) {
+  return(t);
+}
+)b",
+        "invalid argument 's', parameter 't' of 'print2' is not a pointer"));
+    CHECK(has_semantic_error(R"b(
+main() {
+  show(5);
+}
+show(*s) {
+  return(s);
+}
+)b",
+        "invalid argument '5', parameter 's' of 'show' is a pointer"));
+    CHECK(has_semantic_error(R"b(
+main() {
+  auto x;
+  x = 2.5;
+  show(x);
+}
+show(*s) {
+  return(s);
+}
+)b",
+        "invalid argument 'x', parameter 's' of 'show' is a pointer"));
 }

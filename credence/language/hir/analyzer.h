@@ -13,16 +13,15 @@
 
 #pragma once
 
-#include "checker.h"               // for Frame, Value, Vectors
-#include "types.h"                 // for Label, LValue
-#include <credence/map.h>          // for Ordered_Map
-#include <credence/object/table.h> // for Object_Table
-#include <credence/symbol.h>       // for Symbol_Table
+#include "type_checking/type_checking.h" // for Frame, Value, Vectors
+#include "types.h"                       // for Label, LValue
+#include <credence/map.h>                // for Ordered_Map
+#include <credence/object/table.h>       // for Object_Table
+#include <credence/symbol.h>             // for Symbol_Table
 #include <credence/util.h> // for AST_Node, CREDENCE_PRIVATE_UNLESS_TESTED
 #include <cstddef>         // for size_t
 #include <map>             // for map
 #include <memory>          // for shared_ptr, make_shared
-#include <set>             // for set
 #include <source_location> // for source_location
 #include <string_view>     // for string_view
 #include <vector>          // for vector
@@ -100,6 +99,7 @@ class Analyzer
     // clang-format off
   CREDENCE_PRIVATE_UNLESS_TESTED:
     void define_function_definition(Node const& node);
+    void define_function_parameters(Node const& node);
     void define_union_definition(Node const& node);
     void define_vector_definition(Node const& node);
     void define_global_vector(Label const& name,
@@ -107,8 +107,6 @@ class Analyzer
         Node const& values);
     void define_vector_definitions_from_symbols();
     void define_vector_definitions_from_globals();
-    void set_pointer_parameters_from_call_arguments();
-    void set_unset_global_values();
 
   CREDENCE_PRIVATE_UNLESS_TESTED:
     void define_declarations(Node const& node);
@@ -130,9 +128,9 @@ class Analyzer
     void check_rvalue_statement(Node const& node);
 
   CREDENCE_PRIVATE_UNLESS_TESTED:
-    checking::Value from_expression_node(Node const& node);
+    type_checking::Value from_expression_node(Node const& node);
     std::vector<Node> get_expression_nodes(Node const& node);
-    checking::Frame& get_stack_frame();
+    type_checking::Frame& get_stack_frame();
     void set_union_variable(LValue const& name, Label const& label);
     void set_union_tag_symbols();
     // clang-format on
@@ -149,12 +147,10 @@ class Analyzer
     // clang-format off
   CREDENCE_PRIVATE_UNLESS_TESTED:
     Symbol_Table<> symbols_{};
-    checking::Vectors vectors_{};
-    checking::Unions unions_{};
-    // each global variable with no initial value
-    std::set<LValue> unset_globals_{};
-    std::map<Label, checking::Frame> frames_{};
-    checking::Call_Arguments call_arguments_{};
+    type_checking::Vectors vectors_{};
+    type_checking::Unions unions_{};
+    std::map<Label, type_checking::Frame> frames_{};
+    type_checking::Parameters parameters_{};
     Label stack_frame_symbol_{};
     Object_Table_PTR objects_;
     // clang-format on

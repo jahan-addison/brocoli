@@ -72,6 +72,18 @@ TEST_CASE("parser.cc: a global variable has at most one value")
     }
 }
 
+TEST_CASE("parser.cc: a global variable has an initial value")
+{
+    using credence::language::Parser;
+    try {
+        Parser::parse("unit;");
+        FAIL("expected a syntax error");
+    } catch (credence::detail::Credence_Exception const& e) {
+        CHECK(std::string_view{ e.what() }.find(
+                  "'unit' has no initial value") != std::string_view::npos);
+    }
+}
+
 TEST_CASE("parser.cc: a global is initialized with a constant")
 {
     using credence::language::Parser;

@@ -114,20 +114,21 @@ The following differ from B:
 * `goto` and labels are not supported, use control structures
 * A `switch` condition is always enclosed in `(` and `)`
 * A binary operator may not be used directly after the `=` operator
-* A global variable, e.g. `unit 10;`, has at most one initial value, and a global variable with none, `unit;`, is unset until it is assigned. A global with more is a vector, and is defined with `[]`, e.g. `mess[] "too bad", "tough luck";`
+* A global variable, e.g. `unit 10;`, has one initial value. A global with more is a vector, and is defined with `[]`, e.g. `mess[] "too bad", "tough luck";`
 
 ### Type System
 
 The original B has no types, but Brocoli is strongly typed by type inference. A [semantic pass](/credence/language/hir/analyzer.h) over the HIR gives each variable a storage - a scalar, or a pointer and the type it points to - and a type from its first assignment, such as `int`, `long`, `float`, `double`, `char`, or `string`. Every assignment after it is checked at compile time.
 
 * Uninitialized variables are an internal `null` type until their first assignment
-* A `word` is a machine word, such as a parameter, a call result, or a binary expression, and is compatible with every type
+* A `word` is a representation used on expressions with implementation detail, such as a parameter, a call result, or a binary expression, and is compatible with every type
 * Once a scalar has a type it may not be assigned another, e.g. `x = 10; x = 3.14;` is an error
 * Once a pointer points to a type it may **only** point to that type
 * An assignment through a null pointer, `*m = 5;`, makes `m` a pointer to `int`, and a dereference of `m` before it is a null pointer dereference
 * Vector offsets and pointer arithmetic are checked for out-of-range access at compile time
 * A function may return from more than one statement, but each return value must be the same type
-* A parameter that any call passes a pointer, a string, or an element of `argv` is a pointer, even when it isn't declared `*name`
+* A string literal, a string element of a vector, and an element of `argv` are pointers
+* A pointer parameter is declared `*name`, as in `show(*s)`, and a call that passes a pointer or a vector to any other parameter, or a typed scalar to a pointer parameter, is an error
 
 An index past the end of a vector is a compile-time error:
 

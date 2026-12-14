@@ -90,8 +90,14 @@
           {
             "left": [
               {
-                "node": "lvalue",
-                "root": "t"
+                "left": {
+                  "node": "lvalue",
+                  "root": "t"
+                },
+                "node": "indirect_lvalue",
+                "root": [
+                  "*"
+                ]
               }
             ],
             "node": "statement",
@@ -220,8 +226,14 @@
     {
       "left": [
         {
-          "node": "lvalue",
-          "root": "s"
+          "left": {
+            "node": "lvalue",
+            "root": "s"
+          },
+          "node": "indirect_lvalue",
+          "root": [
+            "*"
+          ]
         }
       ],
       "node": "function_definition",

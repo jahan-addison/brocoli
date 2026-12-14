@@ -1,4 +1,3 @@
-unit;
 counter 10;
 str "puts";
 

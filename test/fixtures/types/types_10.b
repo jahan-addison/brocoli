@@ -4,10 +4,7 @@ main() {
   extrn nmbrs;
   extrn strs;
   k = &nmbrs[0];
-  m = &strs[2];
-  z = m;
-  m = k;
-  k = z;
+  z = k;
 }
 
 nmbrs [3] 10, 20, 30;

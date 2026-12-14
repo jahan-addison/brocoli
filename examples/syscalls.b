@@ -51,7 +51,7 @@ rule(width) {
   write(1, "\n", 1);
 }
 
-greet(name, count) {
+greet(*name, count) {
   printf("hello, %s, you passed %d argument%s\n", name, count, plural(count));
 }
 

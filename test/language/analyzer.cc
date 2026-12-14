@@ -160,10 +160,6 @@ TEST_CASE_FIXTURE(Analyzer_Fixture, "define_variable_declaration")
     REQUIRE(analyzer.vectors_.at("unit").size == 1);
     REQUIRE(analyzer.vectors_.at("unit").data.at("0").type == "int");
     REQUIRE(analyzer.objects_->get_vector("unit").size == 1);
-    // a global variable with no initial value is unset
-    auto unset = make_analyzer("main() { extrn unit; unit = 5; } unit;", ast);
-    REQUIRE(unset.vectors_.at("unit").size == 1);
-    REQUIRE(unset.vectors_.at("unit").data.at("0").type == "int");
     CHECK(has_semantic_error("main() { } unit 10; unit 5;",
         "identifier is already defined in global scope"));
 }
@@ -245,9 +241,9 @@ TEST_CASE_FIXTURE(Analyzer_Fixture, "define_function_definition")
     REQUIRE(frame.parameters.size() == 3);
     REQUIRE(frame.locals.at("a").type == "word");
     REQUIRE(frame.locals.at("b").storage ==
-            credence::language::hir::checking::Storage::POINTER);
+            credence::language::hir::type_checking::Storage::POINTER);
     REQUIRE(frame.locals.at("c").storage ==
-            credence::language::hir::checking::Storage::POINTER);
+            credence::language::hir::type_checking::Storage::POINTER);
 }
 
 TEST_CASE_FIXTURE(Analyzer_Fixture, "check_auto_statement")
@@ -261,7 +257,7 @@ TEST_CASE_FIXTURE(Analyzer_Fixture, "check_auto_statement")
     auto& frame = analyzer.frames_.at("main");
     REQUIRE(frame.locals.at("x").type == "null");
     REQUIRE(frame.locals.at("p").storage ==
-            credence::language::hir::checking::Storage::POINTER);
+            credence::language::hir::type_checking::Storage::POINTER);
     REQUIRE(frame.vectors.at("v").size == 3);
 }
 
@@ -351,37 +347,30 @@ main() {
         "left-hand-side 'y' is not a pointer"));
 }
 
-TEST_CASE_FIXTURE(Analyzer_Fixture,
-    "set_pointer_parameters_from_call_arguments")
+TEST_CASE_FIXTURE(Analyzer_Fixture, "define_function_parameters")
 {
-    using credence::language::hir::checking::Storage;
+    using credence::language::hir::type_checking::Storage;
     Node ast{};
     auto analyzer = make_analyzer(R"b(
-main(argc, argv) {
-  auto *m, x;
-  m = "pointer";
-  x = 5;
-  show(argv[1]);
-  show(m);
-  count(x);
+main() {
+  show("hi", 1);
 }
-show(s) {
-  print2(s);
-}
-print2(t) {
-  return(t);
-}
-count(n) {
+show(*s, n) {
   return(n);
+}
+fill(v[2]) {
+  return(v);
 }
 )b",
         ast);
-    auto& functions = analyzer.objects_->get_functions();
-    REQUIRE(functions.at("show").get().parameters.front() == "*s");
-    REQUIRE(functions.at("print2").get().parameters.front() == "*t");
-    REQUIRE(functions.at("count").get().parameters.front() == "n");
-    REQUIRE(
-        analyzer.frames_.at("show").locals.at("s").storage == Storage::POINTER);
-    REQUIRE(
-        analyzer.frames_.at("count").locals.at("n").storage == Storage::SCALAR);
+    auto const& show = analyzer.parameters_.at("show");
+    REQUIRE(show.size() == 2);
+    CHECK(show[0].first == "s");
+    CHECK(show[0].second == Storage::POINTER);
+    CHECK(show[1].first == "n");
+    CHECK(show[1].second == Storage::SCALAR);
+    CHECK(analyzer.parameters_.at("fill")[0].second == Storage::POINTER);
+    CHECK(analyzer.parameters_.at("main").empty());
+    CHECK(
+        analyzer.objects_->get_stack_frame("show").parameters.front() == "*s");
 }

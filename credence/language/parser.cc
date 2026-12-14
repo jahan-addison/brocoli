@@ -318,7 +318,7 @@ Parser::Node Parser::parse_union_declaration()
 }
 
 /**
- * @brief Parse a global variable and its optional initial value
+ * @brief Parse a global variable and its initial value
  *
  * A global with more than one value is a vector, and is defined with "[]".
  */
@@ -327,8 +327,9 @@ Parser::Node Parser::parse_variable_declaration()
     auto name =
         std::string(expect(Token_Type::IDENTIFIER, "an identifier").lexeme);
     auto value = util::AST::array();
-    if (!check(Token_Type::SEMICOLON))
-        value.append(parse_vector_symbol());
+    if (check(Token_Type::SEMICOLON))
+        error(fmt::format("'{}' has no initial value", name));
+    value.append(parse_vector_symbol());
     if (!check(Token_Type::SEMICOLON))
         error(fmt::format(
             "'{}' has more than one value, a vector is defined with '[]'",

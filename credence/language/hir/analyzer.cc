@@ -13,11 +13,11 @@
 
 #include "analyzer.h"
 
-#include "../expression.h"         // for Expression_Transformer
-#include "../literal.h"            // for Literal, NULL_LITERAL
-#include "checker.h"               // for Type_Checker, Value
-#include "hir.h"                   // for data_kind_to_string
-#include <credence/error.h>        // for throw_compiletime_error
+#include "../expression.h"               // for Expression_Transformer
+#include "../literal.h"                  // for Literal, NULL_LITERAL
+#include "hir.h"                         // for data_kind_to_string
+#include "type_checking/type_checking.h" // for Context, type_check_expression
+#include <credence/error.h>              // for throw_compiletime_error
 #include <credence/object/table.h> // for Object_Table, Vector, Tagged_Union
 #include <credence/symbol.h>       // for Symbol_Table
 #include <credence/types.h>        // for get_typed_rvalue_fr...
@@ -62,8 +62,8 @@ namespace credence::language::hir {
 
 namespace m = matchit;
 
-using checking::Storage;
-using checking::Value;
+using type_checking::Storage;
+using type_checking::Value;
 
 /**
  * @brief Construct the object table from a program's definitions and
@@ -83,8 +83,9 @@ using checking::Value;
  *     declaration : union_declaration
  *         | variable_declaration
  *
- *  Union definitions are scanned first, then vector definitions and the
- *  declarations, so each function is built with every global
+ *  Union definitions are scanned first, then vector definitions, the
+ *  declarations, and each function's parameters, so each function is built
+ *  with every global and checks each call against its callee's parameters
  */
 void Analyzer::define_definitions(Node const& node)
 {
@@ -102,53 +103,40 @@ void Analyzer::define_definitions(Node const& node)
     define_vector_definitions_from_globals();
     for (auto& definition : definitions)
         if (definition["node"].to_string() == "function_definition")
+            define_function_parameters(definition);
+    for (auto& definition : definitions)
+        if (definition["node"].to_string() == "function_definition")
             define_function_definition(definition);
-    set_pointer_parameters_from_call_arguments();
-    set_unset_global_values();
 }
 
 /**
- * @brief Set each scalar parameter that is passed a pointer as a pointer
- *
- * A parameter passed to another function carries its pointer to the
- * callee, so the calls are resolved until no parameter changes. A pointer
- * is a doubleword, so the backends pass it in a doubleword register.
+ * @brief Define the parameters of a function and their storage
  *
  *  Example:
  *
- *    show(s) { printf("%s", s); }
- *    main(argc, argv) { show(argv[1]); }
+ *    show(*s, n) { printf("%s %d", s, n); }
  *
  *  Becomes:
  *
- *    functions["show"] -> { parameters: { "*s" } }
+ *    parameters_["show"] -> { { "s", POINTER }, { "n", SCALAR } }
  */
-void Analyzer::set_pointer_parameters_from_call_arguments()
+void Analyzer::define_function_parameters(Node const& node)
 {
-    bool changed{ true };
-    while (changed) {
-        changed = false;
-        for (auto const& call : call_arguments_) {
-            if (!objects_->function_contains(call.callee) or
-                not frames_.contains(call.callee))
-                continue;
-            auto& function = objects_->get_stack_frame(call.callee);
-            if (call.index >= function.parameters.size())
-                continue;
-            auto pointer = call.pointer;
-            if (!call.parameter.empty() and
-                objects_->function_contains(call.caller))
-                pointer = pointer or objects_->get_stack_frame(call.caller)
-                                         .is_pointer_parameter(call.parameter);
-            auto& parameter = function.parameters[call.index];
-            auto& frame = frames_.at(call.callee);
-            if (!pointer or parameter.starts_with('*') or
-                frame.locals[parameter].storage != Storage::SCALAR)
-                continue;
-            frame.locals[parameter] = Value{ Storage::POINTER, "word" };
-            parameter = fmt::format("*{}", parameter);
-            changed = true;
-        }
+    credence_assert_equal(node["node"].to_string(), "function_definition");
+    auto& parameters = parameters_[node["root"].to_string()];
+    auto idents = node["left"];
+    if (idents.JSON_type() != util::AST_Node::Class::Array or
+        idents.to_deque().front().is_null())
+        return;
+    for (auto& ident : idents.array_range()) {
+        if (ident["node"].to_string() == "indirect_lvalue")
+            parameters.emplace_back(
+                ident["left"]["root"].to_string(), Storage::POINTER);
+        else if (ident["node"].to_string() == "vector_lvalue")
+            parameters.emplace_back(
+                ident["root"].to_string(), Storage::POINTER);
+        else
+            parameters.emplace_back(ident["root"].to_string(), Storage::SCALAR);
     }
 }
 
@@ -216,7 +204,7 @@ void Analyzer::define_global_vector(Label const& name,
     vector.size = size;
     // a string element is a scalar, only a string literal is a pointer
     for (std::size_t index = 0; index < values_at.size(); index++) {
-        auto value = checking::get_value_from_literal(values_at[index]);
+        auto value = type_checking::get_value_from_literal(values_at[index]);
         value.storage = Storage::SCALAR;
         vector.data[std::to_string(index)] = value;
     }
@@ -258,7 +246,7 @@ void Analyzer::define_union_definition(Node const& node)
             auto rvalue = Expression_Transformer::transform(
                 constant, hoisted_symbols(), symbols_, globals());
             auto const& literal = std::get<literal::Literal>(rvalue.value);
-            values.emplace_back(checking::get_value_from_literal(literal));
+            values.emplace_back(type_checking::get_value_from_literal(literal));
             auto const& entry = entries.emplace_back(
                 credence::type::get_typed_rvalue_from_string(
                     data_kind_to_string(literal, false)));
@@ -364,61 +352,15 @@ void Analyzer::define_declarations(Node const& node)
 /**
  * @brief Global variable, a vector of its one initial value
  *
- * A global with no initial value is unset, and takes its first assignment's
- * type
- *
  *  Examples:
  *
  *    unit 10;        // int
  *    str "puts";     // string
- *    unit;           // unset
  */
 void Analyzer::define_variable_declaration(Node const& node)
 {
     credence_assert_equal(node["root"].to_string(), "variable");
-    auto name = node["left"].to_string();
-    if (!node["right"].to_deque().empty()) {
-        define_global_vector(name, 1, node["right"]);
-        return;
-    }
-    if (globals().is_defined(name) or union_globals().contains(name) or
-        unions_.contains(name))
-        semantic_error("identifier is already defined in global scope", name);
-    globals().set_symbol_by_name(
-        name, std::vector<literal::Literal>{ literal::NULL_LITERAL });
-    auto& vector = vectors_[name];
-    vector.size = 1;
-    vector.data["0"] = Value{ Storage::SCALAR, "null" };
-    unset_globals_.emplace(name);
-}
-
-/**
- * @brief Set each unset global variable to its type's zero
- *
- * An unset global takes its first assignment's type in any function, so its
- * value is set after every function is built. A global never assigned is a zero
- * int.
- *
- *  Examples:
- *
- *    unit;     // unit = 5; in a function   -> (0:int:4)
- *    ratio;    // ratio = 2.5; in a function -> (0.0:double:8)
- *    name;     // name = "x"; in a function  -> ("":string:0)
- */
-void Analyzer::set_unset_global_values()
-{
-    for (auto const& name : unset_globals_) {
-        auto const& type = vectors_.at(name).data.at("0").type;
-        auto zero = m::match(type)(
-            m::pattern | "int" = [] { return "(0:int:4)"; },
-            m::pattern | "float" = [] { return "(0.0:float:4)"; },
-            m::pattern | "double" = [] { return "(0.0:double:8)"; },
-            m::pattern | "string" = [] { return "(\"\":string:0)"; },
-            m::pattern | m::_ = [] { return "(0:int:4)"; });
-        auto value = credence::type::get_typed_rvalue_from_string(zero);
-        objects_->data().insert(value);
-        objects_->get_vector(name).data["0"] = value;
-    }
+    define_global_vector(node["left"].to_string(), 1, node["right"]);
 }
 
 /**
@@ -535,7 +477,7 @@ void Analyzer::check_auto_statement(Node const& node)
                 [&] {
                     auto size = ident["left"]["root"].to_int();
                     if (std::cmp_greater(
-                            size, checking::Type_Checker::max_vector_size))
+                            size, type_checking::k_max_vector_size))
                         semantic_error(
                             fmt::format("invalid vector declaration, size "
                                         "'{}' is a stack overflow",
@@ -670,17 +612,17 @@ void Analyzer::check_return_statement(Node const& node)
     auto expressions = get_expression_nodes(node["left"]);
     if (expressions.empty())
         return;
-    auto checker = checking::Type_Checker{ get_stack_frame(),
-        vectors_,
-        unions_,
-        hoisted_symbols(),
-        &call_arguments_ };
+    auto context = type_checking::Context{
+        get_stack_frame(), vectors_, unions_, hoisted_symbols(), parameters_
+    };
     for (auto it = expressions.begin(); it != expressions.end() - 1; it++)
-        checker.from_expression(Expression_Transformer::transform(
-            *it, hoisted_symbols(), symbols_, globals())
+        type_checking::type_check_expression(context,
+            Expression_Transformer::transform(
+                *it, hoisted_symbols(), symbols_, globals())
                 .value);
-    checker.from_return_expression(Expression_Transformer::transform(
-        expressions.back(), hoisted_symbols(), symbols_, globals())
+    type_checking::type_check_return_expression(context,
+        Expression_Transformer::transform(
+            expressions.back(), hoisted_symbols(), symbols_, globals())
             .value);
 }
 
@@ -699,14 +641,13 @@ void Analyzer::check_rvalue_statement(Node const& node)
 Value Analyzer::from_expression_node(Node const& node)
 {
     Value value{};
-    auto checker = checking::Type_Checker{ get_stack_frame(),
-        vectors_,
-        unions_,
-        hoisted_symbols(),
-        &call_arguments_ };
+    auto context = type_checking::Context{
+        get_stack_frame(), vectors_, unions_, hoisted_symbols(), parameters_
+    };
     for (auto const& expression : get_expression_nodes(node))
-        value = checker.from_expression(Expression_Transformer::transform(
-            expression, hoisted_symbols(), symbols_, globals())
+        value = type_checking::type_check_expression(context,
+            Expression_Transformer::transform(
+                expression, hoisted_symbols(), symbols_, globals())
                 .value);
     return value;
 }
@@ -732,7 +673,7 @@ std::vector<Analyzer::Node> Analyzer::get_expression_nodes(Node const& node)
 /**
  * @brief Get the stack frame of the function under analysis
  */
-checking::Frame& Analyzer::get_stack_frame()
+type_checking::Frame& Analyzer::get_stack_frame()
 {
     credence_assert(frames_.contains(stack_frame_symbol_));
     return frames_.at(stack_frame_symbol_);

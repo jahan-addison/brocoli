@@ -12,7 +12,7 @@ sub(x, y) {
   return(x - y);
 }
 
-show(s, equal) {
+show(*s, equal) {
   printf("%s %d\n", s, equal);
 }
 

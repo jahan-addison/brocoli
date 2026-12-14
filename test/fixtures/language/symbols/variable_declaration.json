@@ -11,8 +11,5 @@
   },
   "tail": {
     "type": "variable_declaration"
-  },
-  "unit": {
-    "type": "variable_declaration"
   }
 }

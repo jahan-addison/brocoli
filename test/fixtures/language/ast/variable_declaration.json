@@ -24,12 +24,6 @@
   "node": "program",
   "right": [
     {
-      "left": "unit",
-      "node": "declaration",
-      "right": [],
-      "root": "variable"
-    },
-    {
       "left": "counter",
       "node": "declaration",
       "right": [

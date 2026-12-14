@@ -5,7 +5,7 @@ main () {
 }
 
 snide(errno) {
-  auto t;
+  auto *t;
    extrn unit, mess;
    auto u; /* temporary storage for the unit number */
 
@@ -17,7 +17,7 @@ snide(errno) {
    unit = u;
 }
 
-printf(s) {
+printf(*s) {
   return(s);
 }
 

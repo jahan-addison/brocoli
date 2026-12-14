@@ -55,7 +55,7 @@
       "end_pos": 20,
       "line": 2,
       "start_pos": 19,
-      "type": "lvalue"
+      "type": "indirect_lvalue"
     }
   },
   {
@@ -74,8 +74,14 @@
                   "root": "x"
                 },
                 {
-                  "node": "lvalue",
-                  "root": "y"
+                  "left": {
+                    "node": "lvalue",
+                    "root": "y"
+                  },
+                  "node": "indirect_lvalue",
+                  "root": [
+                    "*"
+                  ]
                 }
               ],
               "node": "statement",

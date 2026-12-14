@@ -18,16 +18,16 @@ _start:
     mov eax, dword ptr [rip + unit]
     mov dword ptr [rbp - 4], eax
     mov rax, qword ptr [rip + mess]
-    mov qword ptr [rbp - 12], rax
+    mov qword ptr [rbp - 16], rax
     lea rdi, [rip + ._L_str2__]
     mov esi, 12
     call print
-    mov rdi, qword ptr [rbp - 12]
+    mov rdi, qword ptr [rbp - 16]
     mov esi, 6
     call print
     mov r11, qword ptr [rip + mess+8]
-    mov qword ptr [rbp - 20], r11
-    mov rdi, qword ptr [rbp - 20]
+    mov qword ptr [rbp - 24], r11
+    mov rdi, qword ptr [rbp - 24]
     mov esi, 6
     call print
     mov rax, 1

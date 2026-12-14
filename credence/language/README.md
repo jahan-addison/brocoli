@@ -228,11 +228,11 @@ An `is` expression is a `Relation` of `R_IS`. Its right-hand-side is the `LValue
 
 ## Semantic Analysis
 
-[`analyzer.h`](/credence/language/hir/analyzer.h)'s `Analyzer` walks each definition and statement, defines the [object table](/credence/object/README.md), and reports definition and scope errors. It transforms each expression into the HIR for the [`Type_Checker`](/credence/language/hir/checker.h), which gives the expression a storage and a type in its stack frame.
+[`analyzer.h`](/credence/language/hir/analyzer.h)'s `Analyzer` walks each definition and statement, defines the [object table](/credence/object/README.md), and reports definition and scope errors. It transforms each expression into the HIR for [type checking](/credence/language/hir/type_checking/type_checking.h), which gives the expression a storage and a type in its stack frame.
 
 An expression is transformed twice - by the `Analyzer` to type check it, and by the ITA to build its quadruples.
 
-The `Type_Checker` on an assignment of a scalar to a pointer:
+Type checking an assignment of a scalar to a pointer:
 
 ```C
 main() {
@@ -251,13 +251,13 @@ error: invalid pointer assignment, right-hand-side 'x' is not a pointer
 
 Its rules:
 
-* A `word` is a machine word with no narrower type, such as a parameter, a call result, or a binary expression, and is compatible with every type
+* A `word` is a representation used on expressions with implementation detail, such as a parameter, a call result, or a binary expression, and is compatible with every type
 * Once a scalar has a type, it may not be assigned another type, e.g. `x = 10; x = 3.14;` is an error
 * Once a pointer points to a type, it may only point to that type. An assignment through a null pointer, `*m = 5;`, makes it a pointer to `int`, and a dereference before it is a null pointer dereference
-* A string literal is a pointer, but a string element of a vector is a scalar
+* A string literal, a string element of a vector, and an element of `argv` are pointers, so `x = mess[1];` is an error when `x` isn't declared `*x`
 * A function may return from more than one statement, but each return value must be the same type
-* A parameter that any call passes a pointer, a string, or an element of `argv` is a pointer, even when it isn't declared `*name`. Each call is recorded, and after every function is built the pointer is propagated to the parameters passed to other functions, so `show(s) { print2(s); }` makes both `s` and the parameter of `print2` pointers
-* A global variable, `unit 10;`, is a vector of one element, and is declared in a function with `extrn`, as any global. A global variable with no initial value, `unit;`, is the zero of the type of its first assignment
+* A pointer parameter is declared `*name`, as in `show(*s)`. Passing a pointer or a vector to any other parameter is an error, and so is passing a typed scalar to a pointer parameter
+* A global variable, `unit 10;`, is a vector of one element, and is declared in a function with `extrn`, as any global
 * A tag of a union is the type of its initial value, and a tag with a list of values is a tuple of their types. An assignment to a tag of a union variable, `m.ll = 5.555f;`, must be the type of the tag
 * Each value of a tuple tag is assigned and read at a constant offset, `m.list[1] = "hi";`, and is the type of its value
 * The left-hand-side of an `is` expression is a union variable, and the right-hand-side is a tag of its union, so `m is data_t.ab` is an error when `m` is not a `data_t`

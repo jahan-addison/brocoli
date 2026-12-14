@@ -67,15 +67,10 @@ Instructions build_from_definitions(ITA_Context& context, Node const& node)
     if (node.has_key("right"))
         for (auto& declaration : node["right"].array_range()) {
             if (declaration["root"].to_string() == "variable") {
-                auto name = declaration["left"].to_string();
-                // a global variable with no initial value is unset
-                if (declaration["right"].to_deque().empty())
-                    context.globals.set_symbol_by_name(name,
-                        std::vector<language::literal::Literal>{
-                            language::literal::NULL_LITERAL });
-                else
-                    build_from_global_vector(
-                        context, name, 1, declaration["right"]);
+                build_from_global_vector(context,
+                    declaration["left"].to_string(),
+                    1,
+                    declaration["right"]);
             }
             if (declaration["root"].to_string() == "union") {
                 auto symbol = declaration["left"].to_string();
