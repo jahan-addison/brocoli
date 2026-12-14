@@ -2054,7 +2054,7 @@ common::Stack_Offset Invocation_Inserter::insert_global_argument_to_stack(
  *
  *  Example:
  *
- *    show(s) {
+ *    show(*s) {
  *      printf("%s\n", s);
  *    }
  *

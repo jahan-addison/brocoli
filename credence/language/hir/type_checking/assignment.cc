@@ -146,8 +146,8 @@ void assign_to_pointer(Context& context,
 /**
  * @brief Type check an assignment through a dereferenced pointer
  *
- * The right-hand-side must be the type the pointer points to, and an
- * assignment through a null pointer sets that type
+ * The right-hand-side must be the type the pointer points to, and the first
+ * assignment through an uninitialized pointer sets that type
  *
  *  Examples:
  *

@@ -84,7 +84,7 @@ Value type_check_address_of_expression(Context& context,
  *
  *  * The operand must be a pointer
  *
- *  * The pointer must not be null, or point to an uninitialized object
+ *  * The pointer must be initialized, and point to an initialized object
  */
 Value type_check_dereference_expression(Context& context,
     Data_Kind::Kind const& operand)
@@ -118,8 +118,9 @@ Value type_check_dereference(Context& context,
     }
     if (value.type == "null")
         type_error(context,
-            fmt::format(
-                "invalid pointer dereference, '{}' is a null pointer", symbol),
+            fmt::format("invalid pointer dereference, '{}' is an "
+                        "uninitialized pointer",
+                symbol),
             symbol);
     if (value.type == "string")
         return Value{ Storage::SCALAR, "char" };

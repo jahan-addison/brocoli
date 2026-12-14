@@ -149,8 +149,8 @@ Table_Accessor::~Table_Accessor() = default;
  *
  *  Example:
  *
- *    id(s) { return(s); }
- *    main() { auto x; x = "hello"; print(id(x)); }
+ *    id(*s) { return(s); }
+ *    main() { auto *x; x = "hello"; print(id(x)); }
  *
  *  Becomes:
  *

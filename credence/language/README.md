@@ -253,7 +253,7 @@ Its rules:
 
 * A `word` is a representation used on expressions with implementation detail, such as a parameter, a call result, or a binary expression, and is compatible with every type
 * Once a scalar has a type, it may not be assigned another type, e.g. `x = 10; x = 3.14;` is an error
-* Once a pointer points to a type, it may only point to that type. An assignment through a null pointer, `*m = 5;`, makes it a pointer to `int`, and a dereference before it is a null pointer dereference
+* Once a pointer points to a type, it may only point to that type. Its first assignment gives it that type, so `*m = 5;` makes `m` a pointer to `int`, and reading `*m` before that assignment is an error
 * A string literal, a string element of a vector, and an element of `argv` are pointers, so `x = mess[1];` is an error when `x` isn't declared `*x`
 * A function may return from more than one statement, but each return value must be the same type
 * A pointer parameter is declared `*name`, as in `show(*s)`. Passing a pointer or a vector to any other parameter is an error, and so is passing a typed scalar to a pointer parameter

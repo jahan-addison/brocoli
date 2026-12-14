@@ -146,17 +146,18 @@ TEST_CASE_FIXTURE(Type_Checking_Fixture, "assign_to_pointer: pointer type")
         "'p' is a pointer to 'int'"));
 }
 
-TEST_CASE_FIXTURE(Type_Checking_Fixture, "assign_to_dereference: null pointer")
+TEST_CASE_FIXTURE(Type_Checking_Fixture,
+    "assign_to_dereference: uninitialized pointer")
 {
-    // an assignment through a null pointer sets its pointee type
+    // the first assignment through a pointer sets the type it points to
     CHECK(is_valid("main() { auto *m, x; *m = 5; x = *m; }"));
     CHECK(has_semantic_error("main() { auto *m; *m = 5; *m = 2.5; }",
         "'*m' with type 'int' is not the same type (double)"));
     CHECK(has_semantic_error("main() { auto *m, d; d = 2.5; *m = 5; m = &d; }",
         "'m' is a pointer to 'int'"));
-    // a dereference before the assignment is a null pointer dereference
-    CHECK(has_semantic_error(
-        "main() { auto *m, x; x = *m; *m = 5; }", "'m' is a null pointer"));
+    // a dereference before the first assignment
+    CHECK(has_semantic_error("main() { auto *m, x; x = *m; *m = 5; }",
+        "'m' is an uninitialized pointer"));
 }
 
 TEST_CASE_FIXTURE(Type_Checking_Fixture, "assign_to_dereference")
@@ -287,7 +288,7 @@ main() {
 }
 )b"));
     CHECK(has_semantic_error(
-        "main() { auto *p, x; x = *p; }", "'p' is a null pointer"));
+        "main() { auto *p, x; x = *p; }", "'p' is an uninitialized pointer"));
     CHECK(has_semantic_error("main() { auto *p, x, y; p = &x; y = *p; }",
         "'p' points to an uninitialized object"));
     CHECK(has_semantic_error(
