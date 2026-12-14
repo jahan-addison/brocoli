@@ -1,21 +1,26 @@
 #include <doctest/doctest.h> // for ResultBuilder, CHECK, TestCase
 
-#include <credence/language/expression.h> // for Expression_Transformer
-#include <credence/language/hir/hir.h>    // for Data_Kind
-#include <credence/language/literal.h>    // for Literal, NULL_LITERAL, lit...
-#include <credence/symbol.h>              // for Symbol_Table
-#include <deque>                          // for deque
-#include <easyjson.h>                     // for JSON
-#include <map>                            // for map
-#include <memory>                         // for shared_ptr
-#include <string>                         // for basic_string, string
-#include <test/fixture.h>                 // for load_json_fixture
-#include <tuple>                          // for get, tie
-#include <utility>                        // for pair, make_pair, get
-#include <variant>                        // for get, monostate
+#include <credence/language/expression/expression.h> // for Context, transform
+#include <credence/language/hir/hir.h>               // for Data_Kind
+#include <credence/language/literal.h> // for Literal, NULL_LITERAL, lit...
+#include <credence/symbol.h>           // for Symbol_Table
+#include <deque>                       // for deque
+#include <easyjson.h>                  // for JSON
+#include <map>                         // for map
+#include <memory>                      // for shared_ptr
+#include <string>                      // for basic_string, string
+#include <test/fixture.h>              // for load_json_fixture
+#include <tuple>                       // for get, tie
+#include <utility>                     // for pair, make_pair, get
+#include <variant>                     // for get, monostate
 
 using namespace credence;
 using namespace credence::language::type;
+namespace expression = credence::language::expression;
+
+namespace {
+credence::Symbol_Table<> const k_empty{};
+} // namespace
 
 struct Fixture
 {
@@ -32,14 +37,14 @@ struct Fixture
     ~Fixture() = default;
 };
 
-TEST_CASE("expression.cc: Expression_Transformer::transform_from_node")
+TEST_CASE("transform_expression")
 {
     credence::util::AST_Node obj;
     using std::get;
     obj["test"] = credence::test::load_json_fixture(
-        "language/expression/transform_from_node");
+        "language/expression/transform_expression");
     credence::Symbol_Table<> symbols{};
-    auto temp = language::Expression_Transformer(obj, symbols);
+    auto context = expression::Context{ obj, symbols, k_empty };
     credence::language::literal::Literal null = language::literal::NULL_LITERAL;
 
     symbols.table_.emplace("x", null);
@@ -48,18 +53,18 @@ TEST_CASE("expression.cc: Expression_Transformer::transform_from_node")
     symbols.table_.emplace("getchar", null);
     // check all
     for (auto& rvalue : obj["test"].array_range()) {
-        CHECK_NOTHROW(temp.transform_from_node(rvalue));
+        CHECK_NOTHROW(expression::transform_expression(context, rvalue));
     }
 }
 
-TEST_CASE("expression.cc: Expression_Transformer::function_expression")
+TEST_CASE("transform_function_expression")
 {
     credence::util::AST_Node obj;
     using std::get;
     obj["test"] = credence::test::load_json_fixture(
         "language/expression/function_expression");
     credence::Symbol_Table<> symbols{};
-    auto temp = language::Expression_Transformer(obj, symbols);
+    auto context = expression::Context{ obj, symbols, k_empty };
     credence::language::literal::Literal null = language::literal::NULL_LITERAL;
 
     symbols.table_.emplace("x", null);
@@ -67,7 +72,8 @@ TEST_CASE("expression.cc: Expression_Transformer::function_expression")
     symbols.table_.emplace("putchar", null);
     symbols.table_.emplace("z", null);
 
-    auto test1 = temp.from_function_expression_node(obj["test"]);
+    auto test1 =
+        expression::transform_function_expression(context, obj["test"]);
     auto function =
         get<credence::language::hir::Data_Kind::Function>(test1.value);
     // parameters
@@ -82,38 +88,40 @@ TEST_CASE("expression.cc: Expression_Transformer::function_expression")
               .first == "z");
 }
 
-TEST_CASE("expression.cc: Expression_Transformer::evaluated_expression")
+TEST_CASE("transform_evaluated_expression")
 {
     credence::util::AST_Node obj;
     using std::get;
     obj["test"] = credence::test::load_json_fixture(
         "language/expression/evaluated_expression");
     credence::Symbol_Table<> symbols{};
-    auto temp = language::Expression_Transformer(obj, symbols);
+    auto context = expression::Context{ obj, symbols, k_empty };
     credence::language::literal::Literal null = language::literal::NULL_LITERAL;
 
     symbols.table_.emplace("x", null);
 
     auto expressions = obj["test"].to_deque();
-    auto test1 = temp.from_evaluated_expression_node(expressions.at(0));
+    auto test1 =
+        expression::transform_evaluated_expression(context, expressions.at(0));
     auto expr1 = get<credence::language::hir::Data_Kind::Pointer>(test1.value);
     CHECK(get<credence::language::hir::Data_Kind::Relation>(
               get<credence::language::hir::Data_Kind::Pointer>(expr1->value)
                   ->value)
               .first == Operator::B_MUL);
-    auto test2 = temp.from_evaluated_expression_node(expressions.at(1));
+    auto test2 =
+        expression::transform_evaluated_expression(context, expressions.at(1));
     auto expr2 = get<credence::language::hir::Data_Kind::Pointer>(test2.value);
     CHECK(get<credence::language::hir::Data_Kind::LValue>(expr2->value).first ==
           "*x");
 }
 
-TEST_CASE("expression.cc: Expression_Transformer::from_relation_expression")
+TEST_CASE("transform_relation_expression")
 {
     credence::util::AST_Node obj;
     obj["test"] = credence::test::load_json_fixture(
         "language/expression/relation_expression");
     credence::Symbol_Table<> symbols{};
-    auto temp = language::Expression_Transformer(obj, symbols);
+    auto context = expression::Context{ obj, symbols, k_empty };
     credence::language::literal::Literal null = language::literal::NULL_LITERAL;
 
     std::vector<credence::language::hir::Data_Kind::Pointer> arguments{};
@@ -124,7 +132,8 @@ TEST_CASE("expression.cc: Expression_Transformer::from_relation_expression")
     // forgive me
     using std::get;
 
-    auto test1 = temp.from_relation_expression_node(relation_expressions.at(0));
+    auto test1 = expression::transform_relation_expression(
+        context, relation_expressions.at(0));
     CHECK(std::get<credence::language::hir::Data_Kind::Relation>(test1.value)
               .first == Operator::B_MUL);
     arguments =
@@ -138,7 +147,8 @@ TEST_CASE("expression.cc: Expression_Transformer::from_relation_expression")
                   .first) == 10);
 
     // ternary relation test
-    auto test2 = temp.from_relation_expression_node(relation_expressions.at(1));
+    auto test2 = expression::transform_relation_expression(
+        context, relation_expressions.at(1));
     CHECK(std::get<credence::language::hir::Data_Kind::Relation>(test2.value)
               .first == Operator::R_LE);
     arguments = std::move(
@@ -157,7 +167,8 @@ TEST_CASE("expression.cc: Expression_Transformer::from_relation_expression")
         get<int>(get<credence::language::literal::Literal>(arguments[3]->value)
                 .first) == 1);
 
-    auto test3 = temp.from_relation_expression_node(relation_expressions.at(2));
+    auto test3 = expression::transform_relation_expression(
+        context, relation_expressions.at(2));
     CHECK(std::get<credence::language::hir::Data_Kind::Relation>(test3.value)
               .first == Operator::R_EQUAL);
     arguments = std::move(
@@ -170,7 +181,8 @@ TEST_CASE("expression.cc: Expression_Transformer::from_relation_expression")
               arguments[1]->value)
                   .first) == 5);
 
-    auto test4 = temp.from_relation_expression_node(relation_expressions.at(3));
+    auto test4 = expression::transform_relation_expression(
+        context, relation_expressions.at(3));
     CHECK(std::get<credence::language::hir::Data_Kind::Relation>(test4.value)
               .first == Operator::R_NEQUAL);
     arguments = std::move(
@@ -183,7 +195,8 @@ TEST_CASE("expression.cc: Expression_Transformer::from_relation_expression")
               arguments[1]->value)
                   .first) == 5);
 
-    auto test5 = temp.from_relation_expression_node(relation_expressions.at(4));
+    auto test5 = expression::transform_relation_expression(
+        context, relation_expressions.at(4));
     CHECK(std::get<credence::language::hir::Data_Kind::Relation>(test5.value)
               .first == Operator::XOR);
     arguments = std::move(
@@ -196,7 +209,8 @@ TEST_CASE("expression.cc: Expression_Transformer::from_relation_expression")
               arguments[1]->value)
                   .first) == 0);
 
-    auto test6 = temp.from_relation_expression_node(relation_expressions.at(5));
+    auto test6 = expression::transform_relation_expression(
+        context, relation_expressions.at(5));
     CHECK(std::get<credence::language::hir::Data_Kind::Relation>(test6.value)
               .first == Operator::R_LT);
     arguments = std::move(
@@ -209,7 +223,8 @@ TEST_CASE("expression.cc: Expression_Transformer::from_relation_expression")
               arguments[1]->value)
                   .first) == 5);
 
-    auto test7 = temp.from_relation_expression_node(relation_expressions.at(6));
+    auto test7 = expression::transform_relation_expression(
+        context, relation_expressions.at(6));
     CHECK(std::get<credence::language::hir::Data_Kind::Relation>(test7.value)
               .first == Operator::R_LE);
     arguments = std::move(
@@ -223,13 +238,13 @@ TEST_CASE("expression.cc: Expression_Transformer::from_relation_expression")
                   .first) == 10);
 }
 
-TEST_CASE("expression.cc: Expression_Transformer::from_unary_expression")
+TEST_CASE("transform_unary_expression")
 {
     credence::util::AST_Node obj;
     obj["test"] = credence::test::load_json_fixture(
         "language/expression/unary_expression");
     credence::Symbol_Table<> symbols{};
-    auto temp = language::Expression_Transformer(obj, symbols);
+    auto context = expression::Context{ obj, symbols, k_empty };
 
     credence::language::literal::Literal null = language::literal::NULL_LITERAL;
 
@@ -238,7 +253,8 @@ TEST_CASE("expression.cc: Expression_Transformer::from_unary_expression")
     auto unary_expressions = obj["test"].to_deque();
     std::shared_ptr<credence::language::hir::Data_Kind> lvalue, constant;
 
-    auto test1 = temp.from_unary_expression_node(unary_expressions.at(0));
+    auto test1 = expression::transform_unary_expression(
+        context, unary_expressions.at(0));
     lvalue =
         std::get<credence::language::hir::Data_Kind::Unary>(test1.value).second;
     CHECK(std::get<credence::language::hir::Data_Kind::Unary>(test1.value)
@@ -246,7 +262,8 @@ TEST_CASE("expression.cc: Expression_Transformer::from_unary_expression")
     CHECK(std::get<credence::language::hir::Data_Kind::LValue>(lvalue->value)
               .first == "x");
 
-    auto test2 = temp.from_unary_expression_node(unary_expressions.at(1));
+    auto test2 = expression::transform_unary_expression(
+        context, unary_expressions.at(1));
     lvalue =
         std::get<credence::language::hir::Data_Kind::Unary>(test2.value).second;
     CHECK(std::get<credence::language::hir::Data_Kind::Unary>(test2.value)
@@ -254,7 +271,8 @@ TEST_CASE("expression.cc: Expression_Transformer::from_unary_expression")
     CHECK(std::get<credence::language::hir::Data_Kind::LValue>(lvalue->value)
               .first == "x");
 
-    auto test3 = temp.from_unary_expression_node(unary_expressions.at(2));
+    auto test3 = expression::transform_unary_expression(
+        context, unary_expressions.at(2));
     lvalue =
         std::get<credence::language::hir::Data_Kind::Unary>(test3.value).second;
     CHECK(std::get<credence::language::hir::Data_Kind::Unary>(test3.value)
@@ -262,7 +280,8 @@ TEST_CASE("expression.cc: Expression_Transformer::from_unary_expression")
     CHECK(std::get<credence::language::hir::Data_Kind::LValue>(lvalue->value)
               .first == "x");
 
-    auto test4 = temp.from_unary_expression_node(unary_expressions.at(3));
+    auto test4 = expression::transform_unary_expression(
+        context, unary_expressions.at(3));
     constant =
         std::get<credence::language::hir::Data_Kind::Unary>(test4.value).second;
     CHECK(std::get<credence::language::hir::Data_Kind::Unary>(test4.value)
@@ -271,7 +290,8 @@ TEST_CASE("expression.cc: Expression_Transformer::from_unary_expression")
               std::get<credence::language::literal::Literal>(constant->value)
                   .first) == 5);
 
-    auto test5 = temp.from_unary_expression_node(unary_expressions.at(4));
+    auto test5 = expression::transform_unary_expression(
+        context, unary_expressions.at(4));
     lvalue =
         std::get<credence::language::hir::Data_Kind::Unary>(test5.value).second;
     CHECK(std::get<credence::language::hir::Data_Kind::Unary>(test5.value)
@@ -279,7 +299,8 @@ TEST_CASE("expression.cc: Expression_Transformer::from_unary_expression")
     CHECK(std::get<credence::language::hir::Data_Kind::LValue>(lvalue->value)
               .first == "x");
 
-    auto test6 = temp.from_unary_expression_node(unary_expressions.at(5));
+    auto test6 = expression::transform_unary_expression(
+        context, unary_expressions.at(5));
     constant =
         std::get<credence::language::hir::Data_Kind::Unary>(test6.value).second;
     CHECK(std::get<credence::language::hir::Data_Kind::Unary>(test6.value)
@@ -288,7 +309,8 @@ TEST_CASE("expression.cc: Expression_Transformer::from_unary_expression")
               std::get<credence::language::literal::Literal>(constant->value)
                   .first) == 5);
 
-    auto test7 = temp.from_unary_expression_node(unary_expressions.at(6));
+    auto test7 = expression::transform_unary_expression(
+        context, unary_expressions.at(6));
     lvalue =
         std::get<credence::language::hir::Data_Kind::Unary>(test7.value).second;
     CHECK(std::get<credence::language::hir::Data_Kind::Unary>(test7.value)
@@ -297,17 +319,17 @@ TEST_CASE("expression.cc: Expression_Transformer::from_unary_expression")
               .first == "x");
 }
 
-TEST_CASE_FIXTURE(Fixture,
-    "expression.cc: Expression_Transformer::from_assignment_expression")
+TEST_CASE_FIXTURE(Fixture, "transform_assignment_expression")
 {
     credence::util::AST_Node obj;
     obj["symbols"] = assignment_symbol_table;
     obj["test"] = credence::test::load_json_fixture(
         "language/expression/assignment_expression");
     credence::Symbol_Table<> symbols{};
-    auto temp = language::Expression_Transformer(obj["symbols"], symbols);
+    auto context = expression::Context{ obj["symbols"], symbols, k_empty };
     // no declaration with `auto' or `extern', should throw
-    CHECK_THROWS(temp.from_assignment_expression_node(obj["test"]));
+    CHECK_THROWS(
+        expression::transform_assignment_expression(context, obj["test"]));
 
     credence::language::literal::Literal value_type =
         language::literal::NULL_LITERAL;
@@ -317,7 +339,8 @@ TEST_CASE_FIXTURE(Fixture,
 
     symbols.table_.emplace("x", value_type);
 
-    auto expr = temp.from_assignment_expression_node(obj["test"]);
+    auto expr =
+        expression::transform_assignment_expression(context, obj["test"]);
 
     auto lhs =
         std::get<credence::language::hir::Data_Kind::Symbol>(expr.value).first;
@@ -331,34 +354,34 @@ TEST_CASE_FIXTURE(Fixture,
           assigned_type);
 }
 
-TEST_CASE_FIXTURE(Fixture, "expression.cc: Expression_Transformer::is_symbol")
+TEST_CASE_FIXTURE(Fixture, "is_symbol")
 {
     credence::util::AST_Node obj;
     obj["symbols"] = assignment_symbol_table;
     obj["test"] =
         credence::util::AST_Node::load(R"({"node": "lvalue", "root": "x"})");
-    auto temp = language::Expression_Transformer(obj["test"]);
+    auto context = expression::Context{ obj["test"], k_empty, k_empty };
     // not declared with `auto' or `extern', should throw
-    CHECK(temp.is_symbol(obj["test"]) == false);
+    CHECK(expression::is_symbol(context, obj["test"]) == false);
 
     credence::Symbol_Table<> symbols2{};
 
-    auto temp2 = language::Expression_Transformer(obj["symbols"], symbols2);
-    CHECK(temp2.is_symbol(obj["test"]) == false);
+    auto context2 = expression::Context{ obj["symbols"], symbols2, k_empty };
+    CHECK(expression::is_symbol(context2, obj["test"]) == false);
 
     credence::language::literal::Literal value_type =
         language::literal::NULL_LITERAL;
     symbols2.set_symbol_by_name("x", value_type);
-    CHECK(temp2.is_symbol(obj["test"]) == true);
+    CHECK(expression::is_symbol(context2, obj["test"]) == true);
 }
 
-TEST_CASE("expression.cc: Expression_Transformer::from_lvalue_expression")
+TEST_CASE("transform_lvalue_expression")
 {
     credence::util::AST_Node obj;
     obj["test"] = credence::test::load_json_fixture(
         "language/expression/lvalue_expression");
     credence::Symbol_Table<> symbols{};
-    auto temp = language::Expression_Transformer(obj, symbols);
+    auto context = expression::Context{ obj, symbols, k_empty };
     credence::language::literal::Literal empty_value =
         std::make_pair('0', std::make_pair("byte", 50));
     auto lvalues = obj["test"].to_deque();
@@ -368,18 +391,18 @@ TEST_CASE("expression.cc: Expression_Transformer::from_lvalue_expression")
     symbols.table_["y"] = empty_value;
     symbols.table_["z"] = empty_value;
     // test vector
-    auto test1 = temp.from_lvalue_expression_node(vector);
+    auto test1 = expression::transform_lvalue_expression(context, vector);
     CHECK(test1.first == "x[50]");
     // test pointer
-    auto test2 = temp.from_lvalue_expression_node(pointer);
+    auto test2 = expression::transform_lvalue_expression(context, pointer);
     CHECK(test2.first == "*y");
     // normal variable
-    auto test3 = temp.from_lvalue_expression_node(normal);
+    auto test3 = expression::transform_lvalue_expression(context, normal);
     CHECK(test3.first == "z");
     CHECK(test3.second == empty_value);
 }
 
-TEST_CASE("expression.cc: Expression_Transformer::from_indirect_identifier")
+TEST_CASE("transform_indirect_identifier")
 {
     credence::util::AST_Node obj;
     obj["test"] = credence::test::load_json_fixture(
@@ -387,15 +410,16 @@ TEST_CASE("expression.cc: Expression_Transformer::from_indirect_identifier")
 
     credence::Symbol_Table<> symbols{};
 
-    auto temp = language::Expression_Transformer(obj["test"], symbols);
-    CHECK_THROWS(temp.from_indirect_identifier_node(obj["test"]));
+    auto context = expression::Context{ obj["test"], symbols, k_empty };
+    CHECK_THROWS(
+        expression::transform_indirect_identifier(context, obj["test"]));
     credence::language::literal::Literal value =
         std::make_pair('0', std::make_pair("byte", 50));
     symbols.table_["x"] = value;
-    auto test = temp.from_indirect_identifier_node(obj["test"]);
+    auto test = expression::transform_indirect_identifier(context, obj["test"]);
     CHECK(test == value);
 }
-TEST_CASE("expression.cc: Expression_Transformer::from_vector_identifier")
+TEST_CASE("transform_vector_identifier")
 {
     credence::util::AST_Node obj;
     obj["test"] = credence::test::load_json_fixture(
@@ -403,78 +427,74 @@ TEST_CASE("expression.cc: Expression_Transformer::from_vector_identifier")
 
     credence::Symbol_Table<> symbols{};
 
-    auto temp = language::Expression_Transformer(obj["test"], symbols);
-    CHECK_THROWS(temp.from_vector_identifier_node(obj["test"]));
+    auto context = expression::Context{ obj["test"], symbols, k_empty };
+    CHECK_THROWS(expression::transform_vector_identifier(context, obj["test"]));
     credence::language::literal::Literal test =
         std::make_pair('0', std::make_pair("byte", 50));
     symbols.table_["x"] = test;
-    CHECK(temp.from_vector_identifier_node(obj["test"]) == test);
+    CHECK(
+        expression::transform_vector_identifier(context, obj["test"]) == test);
 }
 
-TEST_CASE("expression.cc: Expression_Transformer::from_constant_expression")
+TEST_CASE("transform_constant_expression")
 {
     credence::util::AST_Node obj;
     obj["test"] = credence::util::AST_Node::load(
         R"({"node": "integer_literal", "root": 10})");
 
-    auto temp = language::Expression_Transformer(obj);
-    auto data = temp.from_constant_expression_node(obj["test"]);
+    auto data = expression::transform_constant_expression(obj["test"]);
     auto [value, type] = data;
     CHECK(std::get<int>(value) == 10);
     CHECK(type.first == "int");
     CHECK(type.second == sizeof(int));
 }
 
-TEST_CASE("expression.cc: Expression_Transformer::from_integer_literal")
+TEST_CASE("transform_integer_literal")
 {
     credence::util::AST_Node obj;
     obj["test"] = credence::util::AST_Node::load(
         R"({"node": "integer_literal", "root": 10})");
 
-    auto temp = language::Expression_Transformer(obj);
-    auto data = temp.from_integer_literal_node(obj["test"]);
+    auto data = expression::transform_integer_literal(obj["test"]);
     auto [value, type] = data;
     CHECK(std::get<int>(value) == 10);
     CHECK(type.first == "int");
     CHECK(type.second == sizeof(int));
 }
 
-TEST_CASE("expression.cc: Expression_Transformer::from_float_literal")
+TEST_CASE("transform_float_literal")
 {
     credence::util::AST_Node obj;
     obj["test"] = credence::util::AST_Node::load(
         R"({"node": "float_literal", "root": 10.0002})");
 
-    auto temp = language::Expression_Transformer(obj);
-    auto data = temp.from_float_literal_node(obj["test"]);
+    auto data = expression::transform_float_literal(obj["test"]);
     auto [value, type] = data;
     CHECK(std::get<float>(value) == 10.0002f);
     CHECK(type.first == "float");
     CHECK(type.second == sizeof(float));
 }
 
-TEST_CASE("expression.cc: Expression_Transformer::from_double_literal")
+TEST_CASE("transform_double_literal")
 {
     credence::util::AST_Node obj;
     obj["test"] = credence::util::AST_Node::load(
         R"({"node": "double_literal", "root": 10.05})");
 
-    auto temp = language::Expression_Transformer(obj);
-    auto data = temp.from_double_literal_node(obj["test"]);
+    auto data = expression::transform_double_literal(obj["test"]);
     auto [value, type] = data;
     CHECK(std::get<double>(value) == 10.05);
     CHECK(type.first == "double");
     CHECK(type.second == sizeof(double));
 }
 
-TEST_CASE("expression.cc: Expression_Transformer::from_string_literal")
+TEST_CASE("transform_string_literal")
 {
     credence::util::AST_Node obj;
     obj["test"] =
         credence::test::load_json_fixture("language/expression/string_literal");
 
-    auto temp = language::Expression_Transformer(obj);
-    auto data = temp.from_string_literal_node(obj["test"]);
+    auto data = expression::transform_string_literal(obj["test"]);
     auto [value, type] = data;
     CHECK(std::get<std::string>(value) == "hello world");
     CHECK(type.first == "string");
@@ -483,7 +503,7 @@ TEST_CASE("expression.cc: Expression_Transformer::from_string_literal")
     obj["escaped"] = credence::test::load_json_fixture(
         "language/expression/escaped_string_literal");
     auto [escaped_value, escaped_type] =
-        temp.from_string_literal_node(obj["escaped"]);
+        expression::transform_string_literal(obj["escaped"]);
     CHECK(std::get<std::string>(escaped_value) == "hello\\n");
     CHECK(escaped_type.second == 6UL);
 }
@@ -504,14 +524,13 @@ TEST_CASE("literal_to_string")
         language::literal::literal_to_string(plain) == "(\"hello\":string:5)");
 }
 
-TEST_CASE("expression.cc: Expression_Transformer::from_constant_literal")
+TEST_CASE("transform_constant_literal")
 {
     credence::util::AST_Node obj;
     obj["test"] = credence::util::AST_Node::load(
         R"({"node": "constant_literal", "root": "x"})");
 
-    auto temp = language::Expression_Transformer(obj);
-    auto data = temp.from_constant_literal_node(obj["test"]);
+    auto data = expression::transform_constant_literal(obj["test"]);
     auto [value, type] = data;
     CHECK(std::get<char>(value) == 'x');
     CHECK(type.first == "char");

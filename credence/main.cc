@@ -11,16 +11,16 @@
  * for the full text of these licenses.
  ****************************************************************************/
 
-#include <credence/error.h>                   // for Credence_Exception
-#include <credence/ir/generator.h>            // for emit
-#include <credence/ir/temporary/temporary.h>  // for queue_dump_stream
-#include <credence/language/expression.h>     // for hir_dump_stream
-#include <credence/language/hir/analyzer.h>   // for Analyzer
-#include <credence/language/parser.h>         // for Parser
-#include <credence/language/printer.h>        // for print_ast
-#include <credence/language/symbol_builder.h> // for Symbol_Builder
-#include <credence/target/arm64/generator.h>  // for emit
-#include <credence/target/common/assembly.h>  // for Arch_Type
+#include <credence/error.h>                          // for Credence_Exception
+#include <credence/ir/generator.h>                   // for emit
+#include <credence/ir/temporary/temporary.h>         // for queue_dump_stream
+#include <credence/language/expression/expression.h> // for hir_dump_stream
+#include <credence/language/hir/analyzer.h>          // for Analyzer
+#include <credence/language/parser.h>                // for Parser
+#include <credence/language/printer.h>               // for print_ast
+#include <credence/language/symbol_builder.h>        // for Symbol_Builder
+#include <credence/target/arm64/generator.h>         // for emit
+#include <credence/target/common/assembly.h>         // for Arch_Type
 #include <credence/target/common/runtime.h>   // for add_stdlib_functions_t...
 #include <credence/target/x86_64/generator.h> // for emit
 #include <credence/util.h>                    // for AST_Node, AST, capitalize

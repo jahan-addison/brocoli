@@ -15,17 +15,17 @@
 
 #include <credence/error.h> // for assert_equal_impl, credence_...
 #include <credence/ir/statement/statement.h> // for build_from_block_statement
-#include <credence/language/expression.h>    // for Expression_Transformer
-#include <credence/language/literal.h>       // for WORD_LITERAL, NULL_LITERAL
-#include <credence/symbol.h>                 // for Symbol_Table
-#include <credence/util.h>                   // for range_contains, AST_Node
-#include <easyjson.h>                        // for JSON
-#include <fmt/format.h>                      // for format
-#include <matchit.h> // for pattern, PatternHelper, Patt...
-#include <string>    // for basic_string, string
-#include <utility>   // for get, pair, cmp_not_equal
-#include <variant>   // for monostate, get, variant
-#include <vector>    // for vector
+#include <credence/language/expression/expression.h> // for transform
+#include <credence/language/literal.h> // for WORD_LITERAL, NULL_LITERAL
+#include <credence/symbol.h>           // for Symbol_Table
+#include <credence/util.h>             // for range_contains, AST_Node
+#include <easyjson.h>                  // for JSON
+#include <fmt/format.h>                // for format
+#include <matchit.h>                   // for pattern, PatternHelper, Patt...
+#include <string>                      // for basic_string, string
+#include <utility>                     // for get, pair, cmp_not_equal
+#include <variant>                     // for monostate, get, variant
+#include <vector>                      // for vector
 
 namespace credence::ir {
 
@@ -197,7 +197,7 @@ void build_from_union_definition(ITA_Context& context, Node const& node)
         std::string tag_name = tag["root"].to_string();
         language::literal::Array values{};
         for (auto const& tag_value : tag["left"].array_range()) {
-            auto rvalue = language::Expression_Transformer::transform(tag_value,
+            auto rvalue = language::expression::transform(tag_value,
                 context.internal_symbols,
                 context.symbols,
                 context.globals);
@@ -235,7 +235,7 @@ void build_from_global_vector(ITA_Context& context,
 
     context.globals.set_symbol_by_name(name, values_at);
     for (auto& child_node : right_child_node.array_range()) {
-        auto rvalue = language::Expression_Transformer::transform(child_node,
+        auto rvalue = language::expression::transform(child_node,
             context.internal_symbols,
             context.symbols,
             context.globals);

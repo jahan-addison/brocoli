@@ -16,7 +16,6 @@
 #include <credence/error.h> // for credence_assert_equal, credence_error
 #include <credence/ir/instruction.h>         // for Instruction, make_quadruple
 #include <credence/ir/temporary/temporary.h> // for ast_to_ita_instructions
-#include <credence/language/expression.h>    // for Expression_Transformer
 #include <credence/language/hir/hir.h>       // for data_kind_to_string
 #include <easyjson.h>                        // for JSON
 #include <fmt/format.h>                      // for format
@@ -50,11 +49,9 @@ Instructions build_from_goto_statement(Context const& context, Node const& node)
     credence_assert_equal(node["root"].to_string(), "goto");
     credence_assert(node.has_key("left"));
     Instructions instructions{};
-    language::Expression_Transformer transformer{ context.internal_symbols,
-        context.symbols };
     auto statement = node["left"];
     auto label = statement.to_deque().front().to_string();
-    if (!transformer.is_defined(label))
+    if (!context.internal_symbols.has_key(label))
         credence_error(
             fmt::format("Error: label \"{}\" does not exist", label));
 

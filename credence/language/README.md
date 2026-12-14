@@ -16,7 +16,7 @@ flowchart LR
     C -->|ir/ita.cc| D(ITA)
     H --> D
     D --> G(IR instruction)
-    D -.->|ir/temporary.cc| E(Expression_Transformer)
+    D -.->|ir/temporary/queue.cc| E("expression::transform")
     E -.->|HIR| F(Shunting_Yard)
     F -.->|queue| G
 
@@ -32,10 +32,10 @@ flowchart LR
     style T fill:#2d2d2d,stroke:#888,color:#fff
 ```
 
-`Expression_Transformer` and the `Shunting_Yard` virtual stack machine only ever see rvalue expressions. The ITA's statement functions in [`ir/statement/`](/credence/ir/statement/statement.h) walk the full `AST_Node` tree, statement by statement, and hands each expression to `Expression_Transformer` then `Shunting_Yard` to get a queue back. Before the IR, [semantic analysis](#semantic-analysis) walks the same tree.
+`expression::transform` and the `Shunting_Yard` virtual stack machine only ever see rvalue expressions. The ITA's statement functions in [`ir/statement/`](/credence/ir/statement/statement.h) walk the full `AST_Node` tree, statement by statement, and hands each expression to `expression::transform` then `Shunting_Yard` to get a queue back. Before the IR, [semantic analysis](#semantic-analysis) walks the same tree.
 
 
-In hindsight, the Expression_Transformer <-> Shunting_Yard pair is a replacement for Pratt Parsing.
+In hindsight, the `expression::transform` <-> `Shunting_Yard` pair is a replacement for Pratt Parsing.
 
 
 ## Lexer
@@ -92,12 +92,12 @@ main() {
 }
 ```
 
-Semantically this is `(5 < 4) ? 10 : 1`, but structurally the `4` that completes the `<` comparison ends up as the ternary node's `root`, not as the relation's `right` operand. This isn't a design choice - it's what a 1-token-lookahead parser does when it sees `?` before it's reduced `<`. [`expression.h`](/credence/language/expression.h)'s `from_relation_expression_node` already has a branch that unwinds exactly this structure back into `(condition) ? then : else`.
+Semantically this is `(5 < 4) ? 10 : 1`, but structurally the `4` that completes the `<` comparison ends up as the ternary node's `root`, not as the relation's `right` operand. This isn't a design choice - it's what a 1-token-lookahead parser does when it sees `?` before it's reduced `<`. [`expression/relation.cc`](/credence/language/expression/relation.cc)'s `transform_relation_expression` already has a branch that unwinds exactly this structure back into `(condition) ? then : else`.
 
 ### Other Weirdness
 
 * A label with whitespace before its `:` (`loop :`) keeps that whitespace as part of its name. The original grammar lexed a label as a single regex token (`NAME [\s]* ":"`) and built its name by slicing off only the trailing `:`, so whatever whitespace preceded it survives.
-* A char literal that is exactly one whitespace character (`' '`) keeps its surrounding quotes in `root`; every other char literal strips them. The original grammar had a second, redundant-looking rule matching a quoted space that never went through the same quote-stripping path as the general case. [`expression.h`](/credence/language/expression.h) takes the character inside the quotes, so `' '` is a space.
+* A char literal that is exactly one whitespace character (`' '`) keeps its surrounding quotes in `root`; every other char literal strips them. The original grammar had a second, redundant-looking rule matching a quoted space that never went through the same quote-stripping path as the general case. [`expression/constant.cc`](/credence/language/expression/constant.cc) takes the character inside the quotes, so `' '` is a space.
 
 ## Unions
 
@@ -186,7 +186,7 @@ if (v is value.pair && v.pair[0] > 0) {
 
 The table also has an entry for each union definition, `union_definition`, each global variable, `variable_declaration`, and each global union variable, `union_declaration`, with the label of its union in `union`.
 
-This is not the `Symbol_Table` template in [`symbol.h`](/credence/symbol.h). That one maps lvalues to their `Literal` per scope, local and global, while `Symbol_Builder` builds the program-wide table handed to `Expression_Transformer` and the IR.
+This is not the `Symbol_Table` template in [`symbol.h`](/credence/symbol.h). That one maps lvalues to their `Literal` per scope, local and global, while `Symbol_Builder` builds the program-wide table handed to `expression::transform` and the IR.
 
 ## Literal
 
@@ -220,7 +220,7 @@ An `is` expression is a `Relation` of `R_IS`. Its right-hand-side is the `LValue
 
 ## Expressions
 
-[`expression.h`](/credence/language/expression.h)'s `Expression_Transformer` turns an expression `AST_Node` built by `parser.cc` into the HIR, a tree of algebraic data types - the second pass over that expression, after the parser's tree pass. It checks symbol and value category correctness against storage devices, such as that all lvalues were declared with `auto` or `extrn`.
+[`expression/expression.h`](/credence/language/expression/expression.h)'s `expression::transform` turns an expression `AST_Node` built by `parser.cc` into the HIR, a tree of algebraic data types - the second pass over that expression, after the parser's tree pass. It checks symbol and value category correctness against storage devices, such as that all lvalues were declared with `auto` or `extrn`.
 
 ## Shunting Yard
 

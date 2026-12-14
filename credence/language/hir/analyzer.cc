@@ -13,7 +13,7 @@
 
 #include "analyzer.h"
 
-#include "../expression.h"               // for Expression_Transformer
+#include "../expression/expression.h"    // for transform
 #include "../literal.h"                  // for Literal, NULL_LITERAL
 #include "hir.h"                         // for data_kind_to_string
 #include "type_checking/type_checking.h" // for Context, type_check_expression
@@ -194,7 +194,7 @@ void Analyzer::define_global_vector(Label const& name,
 
     globals().set_symbol_by_name(name, values_at);
     for (auto& child_node : right_child_node.array_range()) {
-        auto rvalue = Expression_Transformer::transform(
+        auto rvalue = expression::transform(
             child_node, hoisted_symbols(), symbols_, globals());
         values_at.emplace_back(std::get<literal::Literal>(rvalue.value));
     }
@@ -243,7 +243,7 @@ void Analyzer::define_union_definition(Node const& node)
         auto& values = definition.tags[label];
         std::vector<credence::type::Typed_RValue> entries{};
         for (auto& constant : tag["left"].array_range()) {
-            auto rvalue = Expression_Transformer::transform(
+            auto rvalue = expression::transform(
                 constant, hoisted_symbols(), symbols_, globals());
             auto const& literal = std::get<literal::Literal>(rvalue.value);
             values.emplace_back(type_checking::get_value_from_literal(literal));
@@ -617,11 +617,10 @@ void Analyzer::check_return_statement(Node const& node)
     };
     for (auto it = expressions.begin(); it != expressions.end() - 1; it++)
         type_checking::type_check_expression(context,
-            Expression_Transformer::transform(
-                *it, hoisted_symbols(), symbols_, globals())
+            expression::transform(*it, hoisted_symbols(), symbols_, globals())
                 .value);
     type_checking::type_check_return_expression(context,
-        Expression_Transformer::transform(
+        expression::transform(
             expressions.back(), hoisted_symbols(), symbols_, globals())
             .value);
 }
@@ -646,7 +645,7 @@ Value Analyzer::from_expression_node(Node const& node)
     };
     for (auto const& expression : get_expression_nodes(node))
         value = type_checking::type_check_expression(context,
-            Expression_Transformer::transform(
+            expression::transform(
                 expression, hoisted_symbols(), symbols_, globals())
                 .value);
     return value;

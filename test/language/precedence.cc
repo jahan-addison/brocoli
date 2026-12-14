@@ -1,8 +1,8 @@
 #include <doctest/doctest.h> // for ResultBuilder, CHECK, TestCase, TEST_CASE
 
-#include <credence/language/expression.h> // for Expression_Transformer
-#include <credence/language/hir/hir.h>    // for make_kind_pointer
-#include <credence/language/literal.h>    // for Literal, NULL_LITERAL
+#include <credence/language/expression/expression.h> // for Context, transform_expression
+#include <credence/language/hir/hir.h>               // for make_kind_pointer
+#include <credence/language/literal.h> // for Literal, NULL_LITERAL
 
 #include <credence/language/precedence.h> // for queue_from_expression_operands, queue_of_...
 
@@ -45,7 +45,8 @@ TEST_CASE("precedence.cc: queue_from_expression_operands")
 
     credence::Symbol_Table<> symbols{};
 
-    language::Expression_Transformer transformer{ obj, symbols };
+    credence::Symbol_Table<> const globals{};
+    auto context = language::expression::Context{ obj, symbols, globals };
     language::literal::Literal null = language::literal::NULL_LITERAL;
     symbols.table_.emplace("x", null);
     symbols.table_.emplace("double", null);
@@ -82,7 +83,8 @@ TEST_CASE("precedence.cc: queue_from_expression_operands")
     std::string test{};
 
     expressions.emplace_back(language::hir::make_kind_pointer(
-        transformer.transform_from_node(obj["complex"]).value));
+        language::expression::transform_expression(context, obj["complex"])
+            .value));
     queue = language::precedence::queue_from_expression_operands(
         expressions, &parameter, &identifier);
     test = language::precedence::queue_of_expressions_to_string(queue);
@@ -92,7 +94,8 @@ TEST_CASE("precedence.cc: queue_from_expression_operands")
     identifier = 0;
 
     expressions.emplace_back(language::hir::make_kind_pointer(
-        transformer.transform_from_node(obj["unary"]).value));
+        language::expression::transform_expression(context, obj["unary"])
+            .value));
     queue = language::precedence::queue_from_expression_operands(
         expressions, &parameter, &identifier);
     test = language::precedence::queue_of_expressions_to_string(queue);
@@ -102,7 +105,8 @@ TEST_CASE("precedence.cc: queue_from_expression_operands")
     identifier = 0;
 
     expressions.emplace_back(language::hir::make_kind_pointer(
-        transformer.transform_from_node(obj["equal"]).value));
+        language::expression::transform_expression(context, obj["equal"])
+            .value));
     queue = language::precedence::queue_from_expression_operands(
         expressions, &parameter, &identifier);
     test = language::precedence::queue_of_expressions_to_string(queue);
@@ -112,7 +116,9 @@ TEST_CASE("precedence.cc: queue_from_expression_operands")
     identifier = 0;
 
     expressions.emplace_back(language::hir::make_kind_pointer(
-        transformer.transform_from_node(obj["unary_relation"]).value));
+        language::expression::transform_expression(
+            context, obj["unary_relation"])
+            .value));
 
     queue = language::precedence::queue_from_expression_operands(
         expressions, &parameter, &identifier);
@@ -123,7 +129,8 @@ TEST_CASE("precedence.cc: queue_from_expression_operands")
     identifier = 0;
 
     expressions.emplace_back(language::hir::make_kind_pointer(
-        transformer.transform_from_node(obj["ternary"]).value));
+        language::expression::transform_expression(context, obj["ternary"])
+            .value));
 
     queue = language::precedence::queue_from_expression_operands(
         expressions, &parameter, &identifier);
@@ -134,7 +141,8 @@ TEST_CASE("precedence.cc: queue_from_expression_operands")
     identifier = 0;
 
     expressions.emplace_back(language::hir::make_kind_pointer(
-        transformer.transform_from_node(obj["function"]).value));
+        language::expression::transform_expression(context, obj["function"])
+            .value));
 
     queue = language::precedence::queue_from_expression_operands(
         expressions, &parameter, &identifier);
@@ -145,7 +153,8 @@ TEST_CASE("precedence.cc: queue_from_expression_operands")
     identifier = 0;
 
     expressions.emplace_back(language::hir::make_kind_pointer(
-        transformer.transform_from_node(obj["evaluated"]).value));
+        language::expression::transform_expression(context, obj["evaluated"])
+            .value));
     queue = language::precedence::queue_from_expression_operands(
         expressions, &parameter, &identifier);
     test = language::precedence::queue_of_expressions_to_string(queue);
@@ -155,7 +164,8 @@ TEST_CASE("precedence.cc: queue_from_expression_operands")
     identifier = 0;
 
     expressions.emplace_back(language::hir::make_kind_pointer(
-        transformer.transform_from_node(obj["evaluated_2"]).value));
+        language::expression::transform_expression(context, obj["evaluated_2"])
+            .value));
 
     queue = language::precedence::queue_from_expression_operands(
         expressions, &parameter, &identifier);
@@ -166,7 +176,8 @@ TEST_CASE("precedence.cc: queue_from_expression_operands")
     identifier = 0;
 
     expressions.emplace_back(language::hir::make_kind_pointer(
-        transformer.transform_from_node(obj["functions"]).value));
+        language::expression::transform_expression(context, obj["functions"])
+            .value));
 
     queue = language::precedence::queue_from_expression_operands(
         expressions, &parameter, &identifier);

@@ -13,8 +13,8 @@
 
 #include <credence/ir/temporary/temporary.h>
 
-#include <algorithm>                      // for transform
-#include <credence/language/expression.h> // for Expression_Transformer
+#include <algorithm>                                 // for transform
+#include <credence/language/expression/expression.h> // for transform
 #include <credence/language/hir/hir.h>    // for Data_Kind, data_kind_to_string
 #include <credence/language/literal.h>    // for TYPE_LITERAL, NULL_LITERAL
 #include <credence/language/operators.h>  // for Operator, operator_to_s...
@@ -198,8 +198,8 @@ Expression_Instructions ast_to_ita_instructions(Symbol_Table<> const& symbols,
     bool statement)
 {
     auto make_operand = [&](util::AST_Node const& expression) {
-        auto kind = language::Expression_Transformer::transform(
-            expression, details, symbols);
+        auto kind =
+            language::expression::transform(expression, details, symbols);
         return statement ? make_statement_expression(kind)
                          : language::hir::make_kind_pointer(kind.value);
     };
@@ -228,8 +228,7 @@ Expression_Instructions ast_to_ita_instructions(Symbol_Table<> const& symbols,
 
     } else {
         auto type_pointer = language::hir::make_kind_pointer(
-            language::Expression_Transformer::transform(node, details, symbols)
-                .value);
+            language::expression::transform(node, details, symbols).value);
         auto queue = language::precedence::queue_from_expression_operands(
             type_pointer, temporary_index, identifier_index);
         if (queue_dump_stream)

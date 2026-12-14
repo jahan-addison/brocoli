@@ -25,9 +25,9 @@
  *
  * High level intermediate representation
  *
- * The HIR is a tree of Data_Kind nodes. Expression_Transformer (expression.h)
- * transforms the Parser's AST_Node expressions into it, and Shunting_Yard
- * (precedence.h) orders it into a queue for the IR.
+ * The HIR is a tree of Data_Kind nodes. expression::transform
+ * (expression/expression.h) transforms the Parser's AST_Node expressions into
+ * it, and Shunting_Yard (precedence.h) orders it into a queue for the IR.
  *
  * Data_Kind::Kind is the algebraic sum of every kind of expression the
  * rest of the compiler operates on - Literal, Array, Symbol, Unary,

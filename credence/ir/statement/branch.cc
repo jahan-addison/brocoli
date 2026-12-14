@@ -17,7 +17,7 @@
 #include <credence/ir/branch.h>              // for Branch, Last_Branch
 #include <credence/ir/instruction.h>         // for Instruction, make_quadruple
 #include <credence/ir/temporary/temporary.h> // for ast_to_ita_instructions
-#include <credence/language/expression.h>    // for Expression_Transformer
+#include <credence/language/expression/expression.h> // for transform
 #include <credence/language/hir/hir.h> // for data_kind_to_string, get_kind_name
 #include <easyjson.h>                  // for JSON
 #include <fmt/format.h>                // for format
@@ -93,7 +93,7 @@ std::string build_from_branch_comparator_rvalue(Context& context,
     Instructions& instructions)
 {
     std::string temp_lvalue{};
-    auto kind = language::Expression_Transformer::transform(
+    auto kind = language::expression::transform(
         block, context.internal_symbols, context.symbols);
     auto comparator_instructions = ast_to_ita_instructions(context.symbols,
         block,
@@ -187,7 +187,7 @@ Branch_Instructions build_from_case_statement(Context& context,
     auto statements = node["right"].to_deque();
     auto case_statement = detail::make_block_statement(statements);
 
-    auto condition = language::Expression_Transformer::transform(
+    auto condition = language::expression::transform(
         node["left"], context.internal_symbols, context.symbols);
 
     predicate_instructions.emplace_back(make_quadruple(Instruction::JMP_E,
