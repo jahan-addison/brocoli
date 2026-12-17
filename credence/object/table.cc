@@ -114,8 +114,8 @@ type::Typed_RValue Object_Table::get_rvalue_at_union_tag(
     credence_assert(is_union_variable(lvalue, stack_frame));
     auto [variable, tag] = type::get_union_identifier_sections(lvalue);
     auto offset = type::get_union_tag_offset(lvalue);
-    auto const& union_variable =
-        get_union_variable(variable, stack_frame).value().get();
+    auto record = get_union_variable(variable, stack_frame);
+    auto const& union_variable = record.value().get();
     if (union_variable.tag != tag)
         return type::NULL_RVALUE_LITERAL;
     if (offset.empty()) {
@@ -266,7 +266,6 @@ type::Typed_RValue get_rvalue_at_lvalue_object_storage(LValue const& lvalue,
     if (vectors.contains(type::from_lvalue_offset(lvalue_reference)))
         return get_rvalue_at_vector_object_storage(
             lvalue, stack_frame, vectors, location);
-
     if (type::is_typed_rvalue(lvalue))
         return type::get_typed_rvalue_from_string(lvalue);
 

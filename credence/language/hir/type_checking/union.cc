@@ -44,8 +44,8 @@ using type::Operator;
  */
 Value type_check_union_member(Context const& context, LValue const& lvalue)
 {
-    auto const& values =
-        get_union_tag(context, credence::type::from_lvalue_offset(lvalue));
+    auto member = credence::type::from_lvalue_offset(lvalue);
+    auto const& values = get_union_tag(context, member);
     auto const& value =
         values[get_union_tag_index(context, lvalue, "access", lvalue)];
     return Value{ value.storage, value.type };
@@ -123,8 +123,8 @@ void assign_to_union_member(Context const& context,
     Value const& rvalue,
     RValue const& symbol)
 {
-    auto const& values =
-        get_union_tag(context, credence::type::from_lvalue_offset(lvalue));
+    auto member = credence::type::from_lvalue_offset(lvalue);
+    auto const& values = get_union_tag(context, member);
     auto const& tag =
         values[get_union_tag_index(context, lvalue, "assignment", symbol)];
     if (tag.storage == Storage::SCALAR and rvalue.storage == Storage::POINTER)
