@@ -13,30 +13,30 @@
 
 #pragma once
 
-#include <algorithm>                      // for find
-#include <credence/ir/instruction.h>      // for Instructions
-#include <credence/language/hir/hir.h>    // for Data_Kind
-#include <credence/language/literal.h>    // for Size
-#include <credence/language/operators.h>  // for Operator, operator_to_string
-#include <credence/language/precedence.h> // for Shunting_Yard
-#include <credence/symbol.h>              // for Symbol_Table
-#include <credence/util.h>                // for AST_Node, range_contains
-#include <cstddef>                        // for size_t
-#include <fmt/compile.h>                  // for format
-#include <iterator>                       // for next
-#include <ostream>                        // for ostream
-#include <stack>                          // for stack
-#include <string>                         // for basic_string, string
-#include <string_view>                    // for string_view
-#include <utility>                        // for pair
-#include <vector>                         // for vector
+#include <algorithm>                     // for find
+#include <credence/ir/instruction.h>     // for Instructions
+#include <credence/language/hir/hir.h>   // for Data_Kind
+#include <credence/language/literal.h>   // for Size
+#include <credence/language/operators.h> // for Operator, operator_to_string
+#include <credence/language/shunting.h>  // for Queue
+#include <credence/symbol.h>             // for Symbol_Table
+#include <credence/util.h>               // for AST_Node, range_contains
+#include <cstddef>                       // for size_t
+#include <fmt/compile.h>                 // for format
+#include <iterator>                      // for next
+#include <ostream>                       // for ostream
+#include <stack>                         // for stack
+#include <string>                        // for basic_string, string
+#include <string_view>                   // for string_view
+#include <utility>                       // for pair
+#include <vector>                        // for vector
 
 /****************************************************************************
  * Temporary LValue Constructor
  *
  * A set of algorithms that construct temporary lvalues "_tX" that aid in
  * breaking expressions into 3- or 4- tuples for linear instructions. Each
- * expression is a queue from precedence.h, in operator precedence order.
+ * expression is a queue from shunting.h, in operator precedence order.
  *
  *  Example:
  *
@@ -59,8 +59,8 @@
 
 namespace credence::ir {
 
-using Expression_Instructions = std::pair<ir::Instructions,
-    language::precedence::detail::Shunting_Yard::Container>;
+using Expression_Instructions =
+    std::pair<ir::Instructions, language::shunting::Queue>;
 using Temporary_Instructions = std::pair<std::string, ir::Instructions>;
 
 namespace temporary {
@@ -216,8 +216,7 @@ void insert_expression_value(Context& context);
 // each expression's queue for --dump-queue, when set
 inline std::ostream* queue_dump_stream = nullptr;
 
-Instructions queue_to_ita_instructions(
-    language::precedence::detail::Shunting_Yard::Container const& queue,
+Instructions queue_to_ita_instructions(language::shunting::Queue const& queue,
     util::AST_Node const& details,
     int* temporary_index,
     bool statement = false);

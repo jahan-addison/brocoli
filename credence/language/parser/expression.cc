@@ -59,7 +59,7 @@ bool at_binary_operator(Token_Stream const& stream)
  * '=', '?', or binary operator with the rest of the rvalue as its
  * right-hand-side.
  *
- * Shunting_Yard in precedence.h orders the precedence.
+ * Shunting_Yard in shunting.h orders the precedence.
  */
 Node parse_rvalue(Token_Stream& stream)
 {

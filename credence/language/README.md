@@ -2,7 +2,7 @@
 
 Initially, the source-to-AST step was an entirely separate, older Python project, [augur](https://github.com/jahan-addison/augur). It was built on [Lark](https://github.com/lark-parser/lark) and embedded into credence at runtime via pybind11. This folder is a native C++ replacement for that: a re2c-generated lexer and a hand-written recursive-descent parser. The parser started by producing the exact same JSON AST as augur's [`transformer.py`](https://github.com/jahan-addison/augur/blob/master/augur/transformer.py), so that the rest of the frontend did not need to change, and its AST has since grown with Brocoli - the program node and its declarations, unions, and `is` expressions.
 
-The lexer, hoisting, literal, HIR, expression transformer, and precedence pieces are comparatively straightforward once you understand the parser's constraints. Here are the passes:
+The lexer, hoisting, literal, HIR, expression transformer, and shunting-yard pieces are comparatively straightforward once you understand the parser's constraints. Here are the passes:
 
 ```mermaid
 flowchart LR
@@ -66,7 +66,7 @@ main() {
 
 parses as `a * (b + c)`, not `(a * b) + c` - the `*` ends up as the *outer* node simply because it was seen first, not because it binds tighter than `+`.
 
-`Shunting_Yard` in [`precedence.h`](/credence/language/precedence.h) corrects this. A mis-nested chain like the one above always encodes its operators in true left-to-right source order down the tree's right-side - `Mul(a, Add(b, c))` is really the flat sequence `a, *, b, +, c` with the wrong grouping.
+`Shunting_Yard` in [`shunting.h`](/credence/language/shunting.h) corrects this. A mis-nested chain like the one above always encodes its operators in true left-to-right source order down the tree's right-side - `Mul(a, Add(b, c))` is really the flat sequence `a, *, b, +, c` with the wrong grouping.
 
 `Shunting_Yard` flattens that back into its flat form and runs shunting-yard over it against the real precedence table in [`operators.h`](/credence/language/operators.h), rather than trying to balance precedence against whatever nesting the parser happened to produce. So the parser is able to reproduce the original grammar's flat, right-associative structure.
 
@@ -226,7 +226,7 @@ An `is` expression is a `Relation` of `R_IS`. Its right-hand-side is the `LValue
 
 ## Shunting Yard
 
-[`precedence.h`](/credence/language/precedence.h) is where operator precedence is actually fixed. It's an extension of the shunting-yard algorithm - **a stack-based virtual machine** - that takes the resolved HIR and re-linearizes it into a queue ordered by the real precedence table in `operators.h`, extended to also handle function calls and their parameters. This is the step that makes the parser's flat, unordered tree above fixed: by the time code generation sees an expression, it's already in the right order, regardless of how the parse tree happened to nest it.
+[`shunting.h`](/credence/language/shunting.h) is where operator precedence is actually fixed. It's an extension of the shunting-yard algorithm - **a stack-based virtual machine** - that takes the resolved HIR and re-linearizes it into a queue ordered by the real precedence table in `operators.h`, extended to also handle function calls and their parameters. This is the step that makes the parser's flat, unordered tree above fixed: by the time code generation sees an expression, it's already in the right order, regardless of how the parse tree happened to nest it.
 
 ## Semantic Analysis
 

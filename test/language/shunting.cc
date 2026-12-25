@@ -4,7 +4,7 @@
 #include <credence/language/hir/hir.h>               // for make_kind_pointer
 #include <credence/language/literal.h> // for Literal, NULL_LITERAL
 
-#include <credence/language/precedence.h> // for queue_from_expression_operands, queue_of_...
+#include <credence/language/shunting.h> // for queue_from_expression_operands, queue_of_...
 
 #include <credence/symbol.h> // for Symbol_Table
 #include <easyjson.h>        // for JSON
@@ -15,33 +15,31 @@
 #include <variant>           // for monostate
 #include <vector>            // for vector
 
-TEST_CASE("precedence.cc: queue_from_expression_operands")
+TEST_CASE("shunting.cc: queue_from_expression_operands")
 {
     using namespace credence;
     using namespace credence::language::type;
     credence::util::AST_Node obj;
 
     obj["complex"] =
-        credence::test::load_json_fixture("language/precedence/complex");
-    obj["unary"] =
-        credence::test::load_json_fixture("language/precedence/unary");
-    obj["equal"] =
-        credence::test::load_json_fixture("language/precedence/equal");
+        credence::test::load_json_fixture("language/shunting/complex");
+    obj["unary"] = credence::test::load_json_fixture("language/shunting/unary");
+    obj["equal"] = credence::test::load_json_fixture("language/shunting/equal");
     obj["unary_relation"] =
-        credence::test::load_json_fixture("language/precedence/unary_relation");
+        credence::test::load_json_fixture("language/shunting/unary_relation");
     obj["ternary"] =
-        credence::test::load_json_fixture("language/precedence/ternary");
+        credence::test::load_json_fixture("language/shunting/ternary");
     obj["function"] =
-        credence::test::load_json_fixture("language/precedence/function");
+        credence::test::load_json_fixture("language/shunting/function");
     obj["evaluated"] =
-        credence::test::load_json_fixture("language/precedence/evaluated");
+        credence::test::load_json_fixture("language/shunting/evaluated");
 
     obj["evaluated_2"] =
-        credence::test::load_json_fixture("language/precedence/evaluated_2");
+        credence::test::load_json_fixture("language/shunting/evaluated_2");
     obj["evaluated_3"] =
-        credence::test::load_json_fixture("language/precedence/evaluated_3");
+        credence::test::load_json_fixture("language/shunting/evaluated_3");
     obj["functions"] =
-        credence::test::load_json_fixture("language/precedence/functions");
+        credence::test::load_json_fixture("language/shunting/functions");
 
     credence::Symbol_Table<> symbols{};
 
@@ -76,18 +74,18 @@ TEST_CASE("precedence.cc: queue_from_expression_operands")
         "PUSH PUSH CALL = _p1_1 _p4_4 PUSH PUSH CALL = ";
 
     std::vector<language::literal::Array> rvalues{};
-    auto expressions = language::precedence::Expressions{};
+    auto expressions = language::shunting::Expressions{};
     int parameter = 0;
     int identifier = 0;
-    language::precedence::detail::Shunting_Yard::Container queue{};
+    language::shunting::Queue queue{};
     std::string test{};
 
     expressions.emplace_back(language::hir::make_kind_pointer(
         language::expression::transform_expression(context, obj["complex"])
             .value));
-    queue = language::precedence::queue_from_expression_operands(
+    queue = language::shunting::queue_from_expression_operands(
         expressions, &parameter, &identifier);
-    test = language::precedence::queue_of_expressions_to_string(queue);
+    test = language::shunting::queue_of_expressions_to_string(queue);
     CHECK(test == complex_expected);
     expressions.clear();
     parameter = 0;
@@ -96,9 +94,9 @@ TEST_CASE("precedence.cc: queue_from_expression_operands")
     expressions.emplace_back(language::hir::make_kind_pointer(
         language::expression::transform_expression(context, obj["unary"])
             .value));
-    queue = language::precedence::queue_from_expression_operands(
+    queue = language::shunting::queue_from_expression_operands(
         expressions, &parameter, &identifier);
-    test = language::precedence::queue_of_expressions_to_string(queue);
+    test = language::shunting::queue_of_expressions_to_string(queue);
     CHECK(test == unary_expected);
     expressions.clear();
     parameter = 0;
@@ -107,9 +105,9 @@ TEST_CASE("precedence.cc: queue_from_expression_operands")
     expressions.emplace_back(language::hir::make_kind_pointer(
         language::expression::transform_expression(context, obj["equal"])
             .value));
-    queue = language::precedence::queue_from_expression_operands(
+    queue = language::shunting::queue_from_expression_operands(
         expressions, &parameter, &identifier);
-    test = language::precedence::queue_of_expressions_to_string(queue);
+    test = language::shunting::queue_of_expressions_to_string(queue);
     CHECK(test == equal_expected);
     expressions.clear();
     parameter = 0;
@@ -120,9 +118,9 @@ TEST_CASE("precedence.cc: queue_from_expression_operands")
             context, obj["unary_relation"])
             .value));
 
-    queue = language::precedence::queue_from_expression_operands(
+    queue = language::shunting::queue_from_expression_operands(
         expressions, &parameter, &identifier);
-    test = language::precedence::queue_of_expressions_to_string(queue);
+    test = language::shunting::queue_of_expressions_to_string(queue);
     CHECK(test == unary_relation_expected);
     expressions.clear();
     parameter = 0;
@@ -132,9 +130,9 @@ TEST_CASE("precedence.cc: queue_from_expression_operands")
         language::expression::transform_expression(context, obj["ternary"])
             .value));
 
-    queue = language::precedence::queue_from_expression_operands(
+    queue = language::shunting::queue_from_expression_operands(
         expressions, &parameter, &identifier);
-    test = language::precedence::queue_of_expressions_to_string(queue);
+    test = language::shunting::queue_of_expressions_to_string(queue);
     CHECK(test == ternary_expected);
     expressions.clear();
     parameter = 0;
@@ -144,9 +142,9 @@ TEST_CASE("precedence.cc: queue_from_expression_operands")
         language::expression::transform_expression(context, obj["function"])
             .value));
 
-    queue = language::precedence::queue_from_expression_operands(
+    queue = language::shunting::queue_from_expression_operands(
         expressions, &parameter, &identifier);
-    test = language::precedence::queue_of_expressions_to_string(queue);
+    test = language::shunting::queue_of_expressions_to_string(queue);
     CHECK(test == function_expected);
     expressions.clear();
     parameter = 0;
@@ -155,9 +153,9 @@ TEST_CASE("precedence.cc: queue_from_expression_operands")
     expressions.emplace_back(language::hir::make_kind_pointer(
         language::expression::transform_expression(context, obj["evaluated"])
             .value));
-    queue = language::precedence::queue_from_expression_operands(
+    queue = language::shunting::queue_from_expression_operands(
         expressions, &parameter, &identifier);
-    test = language::precedence::queue_of_expressions_to_string(queue);
+    test = language::shunting::queue_of_expressions_to_string(queue);
     CHECK(test == evaluated_expected);
     expressions.clear();
     parameter = 0;
@@ -167,9 +165,9 @@ TEST_CASE("precedence.cc: queue_from_expression_operands")
         language::expression::transform_expression(context, obj["evaluated_2"])
             .value));
 
-    queue = language::precedence::queue_from_expression_operands(
+    queue = language::shunting::queue_from_expression_operands(
         expressions, &parameter, &identifier);
-    test = language::precedence::queue_of_expressions_to_string(queue);
+    test = language::shunting::queue_of_expressions_to_string(queue);
     CHECK(test == evaluated_expected_2);
     expressions.clear();
     parameter = 0;
@@ -179,9 +177,9 @@ TEST_CASE("precedence.cc: queue_from_expression_operands")
         language::expression::transform_expression(context, obj["functions"])
             .value));
 
-    queue = language::precedence::queue_from_expression_operands(
+    queue = language::shunting::queue_from_expression_operands(
         expressions, &parameter, &identifier);
-    test = language::precedence::queue_of_expressions_to_string(queue);
+    test = language::shunting::queue_of_expressions_to_string(queue);
     CHECK(test == functions_expected);
     expressions.clear();
 }

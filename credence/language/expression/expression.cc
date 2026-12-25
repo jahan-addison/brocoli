@@ -30,7 +30,7 @@
  * of the Data_Kind type in hir.h. Each literal gets its type and size, and each
  * name is checked against its declaration. Statements are out of scope here,
  * and since the Parser's tree is right-associative with no real precedence,
- * Shunting_Yard (precedence.h) fixes the precedence of the tree next.
+ * Shunting_Yard (shunting.h) fixes the precedence of the tree next.
  *
  *   Brocoli source:  x = 5 + 3 * 2
  *

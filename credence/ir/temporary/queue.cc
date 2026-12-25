@@ -15,22 +15,22 @@
 
 #include <algorithm>                                 // for transform
 #include <credence/language/expression/expression.h> // for transform
-#include <credence/language/hir/hir.h>    // for Data_Kind, data_kind_to_string
-#include <credence/language/literal.h>    // for TYPE_LITERAL, NULL_LITERAL
-#include <credence/language/operators.h>  // for Operator, operator_to_s...
-#include <credence/language/precedence.h> // for queue_from_expression_o...
-#include <credence/symbol.h>              // for Symbol_Table
-#include <credence/util.h>                // for AST_Node, overload
-#include <deque>                          // for deque
-#include <easyjson.h>                     // for JSON
-#include <iterator>                       // for back_inserter
-#include <map>                            // for map
-#include <matchit.h>                      // for PatternPair, Meet, Ds
-#include <memory>                         // for shared_ptr, unique_ptr
-#include <string>                         // for basic_string, char_traits
-#include <string_view>                    // for basic_string_view, stri...
-#include <utility>                        // for pair, make_pair, cmp_equal
-#include <variant>                        // for monostate, variant, visit
+#include <credence/language/hir/hir.h>   // for Data_Kind, data_kind_to_string
+#include <credence/language/literal.h>   // for TYPE_LITERAL, NULL_LITERAL
+#include <credence/language/operators.h> // for Operator, operator_to_s...
+#include <credence/language/shunting.h>  // for queue_from_expression_o...
+#include <credence/symbol.h>             // for Symbol_Table
+#include <credence/util.h>               // for AST_Node, overload
+#include <deque>                         // for deque
+#include <easyjson.h>                    // for JSON
+#include <iterator>                      // for back_inserter
+#include <map>                           // for map
+#include <matchit.h>                     // for PatternPair, Meet, Ds
+#include <memory>                        // for shared_ptr, unique_ptr
+#include <string>                        // for basic_string, char_traits
+#include <string_view>                   // for basic_string_view, stri...
+#include <utility>                       // for pair, make_pair, cmp_equal
+#include <variant>                       // for monostate, variant, visit
 
 namespace credence::ir {
 
@@ -50,8 +50,7 @@ namespace m = matchit;
  *    _t4 = _t2 + _t3;
  *    x = _t4;
  */
-Instructions queue_to_ita_instructions(
-    language::precedence::detail::Shunting_Yard::Container& queue,
+Instructions queue_to_ita_instructions(language::shunting::Queue& queue,
     util::AST_Node const& details,
     int* temporary_index,
     bool statement)
@@ -216,11 +215,11 @@ Expression_Instructions ast_to_ita_instructions(Symbol_Table<> const& symbols,
                 operands.emplace_back(make_operand(expression));
             }
         }
-        auto queue = language::precedence::queue_from_expression_operands(
+        auto queue = language::shunting::queue_from_expression_operands(
             operands, temporary_index, identifier_index);
         if (queue_dump_stream)
             *queue_dump_stream
-                << language::precedence::queue_of_expressions_to_string(queue)
+                << language::shunting::queue_of_expressions_to_string(queue)
                 << '\n';
         auto instructions = queue_to_ita_instructions(
             queue, details, temporary_index, statement);
@@ -229,11 +228,11 @@ Expression_Instructions ast_to_ita_instructions(Symbol_Table<> const& symbols,
     } else {
         auto type_pointer = language::hir::make_kind_pointer(
             language::expression::transform(node, details, symbols).value);
-        auto queue = language::precedence::queue_from_expression_operands(
+        auto queue = language::shunting::queue_from_expression_operands(
             type_pointer, temporary_index, identifier_index);
         if (queue_dump_stream)
             *queue_dump_stream
-                << language::precedence::queue_of_expressions_to_string(queue)
+                << language::shunting::queue_of_expressions_to_string(queue)
                 << '\n';
         auto instructions = queue_to_ita_instructions(
             queue, details, temporary_index, statement);
