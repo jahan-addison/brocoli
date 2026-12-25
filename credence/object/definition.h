@@ -23,7 +23,7 @@
 /****************************************************************************
  * Definitions
  *
- * The definitions of a program, one for each name, which hir::Analyzer
+ * The definitions of a program, one for each name, which hir::analysis
  * builds and then freezes: every stage after the HIR reads a definition as
  * const. A value that two variables of one definition can hold differently,
  * such as a union variable's active tag, is in the variable's record and

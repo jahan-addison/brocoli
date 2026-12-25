@@ -118,7 +118,7 @@ The following differ from B:
 
 ### Type System
 
-The original B has no types, but Brocoli is strongly typed by type inference. A [semantic pass](/credence/language/hir/analyzer.h) over the HIR gives each variable a storage - a scalar, or a pointer and the type it points to - and a type from its first assignment, such as `int`, `long`, `float`, `double`, `char`, or `string`. Every assignment after it is checked at compile time.
+The original B has no types, but Brocoli is strongly typed by type inference. A [semantic pass](/credence/language/hir/analysis/analysis.h) over the HIR gives each variable a storage - a scalar, or a pointer and the type it points to - and a type from its first assignment, such as `int`, `long`, `float`, `double`, `char`, or `string`. Every assignment after it is checked at compile time.
 
 * A variable's type is set on its first assignment, and reading a variable before it is initialized is undefined behavior
 * Once a scalar has a type it may not be assigned another, e.g. `x = 10; x = 3.14;` is an error
@@ -210,7 +210,7 @@ flowchart LR
         A[Brocoli source] --> B(Lexer)
         B --> C(Parser)
         C --> S(Symbol_Builder)
-        C --> AN(hir::Analyzer)
+        C --> AN(hir::analysis)
         S --> AN
     end
     subgraph Middle [" "]

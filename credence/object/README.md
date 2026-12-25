@@ -2,7 +2,7 @@
 
 The functions, stack frames, vectors, unions, and globals of a program.
 
-* The [`hir::Analyzer`](/credence/language/hir/analyzer.h) defines its functions, vectors, unions, and globals
+* [Semantic analysis](/credence/language/hir/analysis/analysis.h) defines its functions, vectors, unions, and globals
 * The [`ir::Frame_Visitor`](/credence/ir/visitor.h) defines the labels and locals of each frame, and inserts the value of each assignment
 * The backends allocate and address memory from it
 

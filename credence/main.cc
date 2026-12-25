@@ -15,7 +15,7 @@
 #include <credence/ir/generator.h>                   // for emit
 #include <credence/ir/temporary/temporary.h>         // for queue_dump_stream
 #include <credence/language/expression/expression.h> // for hir_dump_stream
-#include <credence/language/hir/analyzer.h>          // for Analyzer
+#include <credence/language/hir/analysis/analysis.h> // for analyze
 #include <credence/language/parser.h>                // for Parser
 #include <credence/language/printer.h>               // for print_ast
 #include <credence/language/symbol_builder.h>        // for Symbol_Builder
@@ -170,7 +170,7 @@ int main(int argc, const char* argv[])
                 [&]() {
                     credence::language::hir_dump_stream = &out_to;
                     credence::language::hir_dump_tree = pretty;
-                    credence::language::hir::Analyzer::build(
+                    credence::language::hir::analysis::analyze(
                         symbols, ast["root"]);
                 },
             m::pattern | "ast" =

@@ -9,7 +9,7 @@ flowchart LR
     A[Brocoli source] -->|lexer.re| B(Tokens)
     B -->|parser.cc| C(AST_Node)
     C -->|symbol_builder.cc| H(Symbol_Builder)
-    C -->|hir/analyzer.cc| S(Semantic analysis)
+    C -->|hir/analysis/| S(Semantic analysis)
     H --> S
     S -.->|rvalue| E
     S -->|Object_Table| T(ir::Frame_Visitor)
@@ -228,9 +228,9 @@ An `is` expression is a `Relation` of `R_IS`. Its right-hand-side is the `LValue
 
 ## Semantic Analysis
 
-[`analyzer.h`](/credence/language/hir/analyzer.h)'s `Analyzer` walks each definition and statement, defines the [object table](/credence/object/README.md), and reports definition and scope errors. It transforms each expression into the HIR for [type checking](/credence/language/hir/type_checking/type_checking.h), which gives the expression a storage and a type in its stack frame.
+[`analysis.h`](/credence/language/hir/analysis/analysis.h) walks each definition and statement, defines the [object table](/credence/object/README.md), and reports definition and scope errors. It transforms each expression into the HIR for [type checking](/credence/language/hir/type_checking/type_checking.h), which gives the expression a storage and a type in its stack frame.
 
-An expression is transformed twice - by the `Analyzer` to type check it, and by the ITA to build its quadruples.
+An expression is transformed twice - by semantic analysis to type check it, and by the ITA to build its quadruples.
 
 Type checking an assignment of a scalar to a pointer:
 

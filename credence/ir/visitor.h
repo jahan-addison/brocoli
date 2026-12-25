@@ -15,10 +15,10 @@
 
 #include <credence/ir/assignment/assignment.h> // for Context, insert
 #include <credence/ir/instruction.h> // for IR_Visitor, Quadruple, Instructions
-#include <credence/language/hir/analyzer.h> // for Object_Table_PTR
-#include <credence/object/table.h>          // for Object_Table, Function, Stack
-#include <credence/symbol.h>                // for Symbol_Table
-#include <credence/types.h>                 // for Label, Address
+#include <credence/language/hir/analysis/analysis.h> // for Object_Table_PTR
+#include <credence/object/table.h> // for Object_Table, Function, Stack
+#include <credence/symbol.h>       // for Symbol_Table
+#include <credence/types.h>        // for Label, Address
 #include <credence/util.h> // for AST_Node, CREDENCE_PROTECTED_UNLESS_TESTED
 #include <memory>          // for shared_ptr, make_shared
 #include <utility>         // for move

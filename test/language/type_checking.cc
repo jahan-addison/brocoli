@@ -1,7 +1,7 @@
 #include <doctest/doctest.h> // for ResultBuilder, CHECK, TestCase
 
-#include <credence/error.h>                 // for Credence_Exception
-#include <credence/language/hir/analyzer.h> // for Analyzer
+#include <credence/error.h>                          // for Credence_Exception
+#include <credence/language/hir/analysis/analysis.h> // for analyze
 #include <credence/language/hir/type_checking/type_checking.h> // for is_compatible
 #include <credence/language/parser.h>                          // for Parser
 #include <credence/language/symbol_builder.h> // for Symbol_Builder
@@ -13,7 +13,6 @@
 struct Type_Checking_Fixture
 {
     using Node = credence::util::AST_Node;
-    using Analyzer = credence::language::hir::Analyzer;
     using Storage = credence::language::hir::type_checking::Storage;
 
     /**
@@ -24,7 +23,7 @@ struct Type_Checking_Fixture
         try {
             auto ast = credence::language::Parser::parse(source);
             auto symbols = credence::language::Symbol_Builder::build(ast);
-            Analyzer::build(symbols, ast);
+            credence::language::hir::analysis::analyze(symbols, ast);
         } catch (credence::detail::Credence_Exception const& e) {
             return e.what();
         }

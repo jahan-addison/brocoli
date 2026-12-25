@@ -13,12 +13,12 @@
 
 #pragma once
 
-#include <credence/ir/instruction.h>        // for emit
-#include <credence/ir/ita.h>                // for make_ita_instructions
-#include <credence/ir/visitor.h>            // for Frame_Visitor
-#include <credence/language/hir/analyzer.h> // for Analyzer, Object_Table_PTR
-#include <credence/util.h>                  // for AST_Node
-#include <ostream>                          // for ostream
+#include <credence/ir/instruction.h> // for emit
+#include <credence/ir/ita.h>         // for make_ita_instructions
+#include <credence/ir/visitor.h>     // for Frame_Visitor
+#include <credence/language/hir/analysis/analysis.h> // for analyze, Object_Table_PTR
+#include <credence/util.h>                           // for AST_Node
+#include <ostream>                                   // for ostream
 
 /****************************************************************************
  * IR Generator
@@ -55,7 +55,7 @@ struct IR_Context
 inline IR_Context make_ir(util::AST_Node const& symbols,
     util::AST_Node const& ast)
 {
-    auto objects = language::hir::Analyzer::build(symbols, ast);
+    auto objects = language::hir::analysis::analyze(symbols, ast);
     auto instructions = make_ita_instructions(symbols, ast);
     auto frames = Frame_Visitor{ objects, instructions };
     frames.visit();

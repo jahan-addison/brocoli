@@ -5,12 +5,12 @@
 #include <credence/ir/generator.h>             // for make_ir, emit
 #include <credence/ir/ita.h>     // for Instruction, Quadruple, emit_to, emit
 #include <credence/ir/visitor.h> // for Frame_Visitor
-#include <credence/language/hir/analyzer.h>   // for Analyzer
-#include <credence/language/parser.h>         // for Parser
-#include <credence/language/symbol_builder.h> // for Symbol_Builder
-#include <credence/map.h>                     // for Ordered_Map
-#include <credence/object/table.h>            // for Object, Function, Vector
-#include <credence/symbol.h>                  // for Symbol_Table
+#include <credence/language/hir/analysis/analysis.h> // for analyze
+#include <credence/language/parser.h>                // for Parser
+#include <credence/language/symbol_builder.h>        // for Symbol_Builder
+#include <credence/map.h>                            // for Ordered_Map
+#include <credence/object/table.h> // for Object, Function, Vector
+#include <credence/symbol.h>       // for Symbol_Table
 #include <credence/types.h> // for is_unary_expression, get_unary_operator
 #include <credence/util.h>  // for AST_Node, STRINGIFY, AST
 #include <cstddef>          // for size_t
@@ -73,7 +73,8 @@ struct Frame_Fixture
     {
         using namespace credence::ir;
 
-        auto objects = credence::language::hir::Analyzer::build(symbols, node);
+        auto objects =
+            credence::language::hir::analysis::analyze(symbols, node);
         auto instructions = make_ita_instructions(symbols, node);
         auto frames = Frame_Visitor{ objects, instructions };
         frames.visit();
