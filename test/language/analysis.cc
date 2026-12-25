@@ -128,8 +128,9 @@ unit 10;
     REQUIRE(parameters.size() == 2);
     REQUIRE(parameters[0] == "a");
     REQUIRE(parameters[1] == "*b");
-    REQUIRE(objects->get_vector("arr").size == 3);
-    REQUIRE(objects->get_vector("unit").data["0"] ==
+    REQUIRE(objects->get_stack_frame("main").vectors.at("arr").size == 3);
+    REQUIRE(!objects->is_global_vector("arr"));
+    REQUIRE(objects->get_global_vector("unit").data["0"] ==
             credence::type::Typed_RValue{ "10", "int", 4UL });
     REQUIRE(objects->globals().is_defined("unit"));
 }
@@ -163,7 +164,7 @@ TEST_CASE_FIXTURE(Analysis_Fixture, "define_variable_declaration")
     auto context = make_context("main() { extrn unit; } unit 10;", ast);
     REQUIRE(context.vectors.at("unit").size == 1);
     REQUIRE(context.vectors.at("unit").data.at("0").type == "int");
-    REQUIRE(context.objects->get_vector("unit").size == 1);
+    REQUIRE(context.objects->get_global_vector("unit").size == 1);
     CHECK(has_semantic_error("main() { } unit 10; unit 5;",
         "identifier is already defined in global scope"));
 }
@@ -263,6 +264,10 @@ TEST_CASE_FIXTURE(Analysis_Fixture, "check_auto_statement")
     REQUIRE(frame.locals.at("p").storage ==
             credence::language::hir::type_checking::Storage::POINTER);
     REQUIRE(frame.vectors.at("v").size == 3);
+    auto shared =
+        make_context("f() { auto a[2]; } main() { auto a[5]; f(); }", ast);
+    REQUIRE(shared.objects->get_stack_frame("f").vectors.at("a").size == 2);
+    REQUIRE(shared.objects->get_stack_frame("main").vectors.at("a").size == 5);
 }
 
 TEST_CASE_FIXTURE(Analysis_Fixture, "check_extrn_statement")

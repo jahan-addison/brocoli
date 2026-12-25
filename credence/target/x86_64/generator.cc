@@ -359,7 +359,7 @@ void Data_Emitter::set_data_globals()
 {
     auto& table = accessor_->ir().get_table();
     for (auto const& global : table->globals().get_pointers()) {
-        auto& vector = table->get_vector(global);
+        auto& vector = table->get_global_vector(global);
         if (vector.size == 1) {
             auto align = get_alignment_size_from_typed_rvalue(
                 type::get_type_from_typed_rvalue(vector.data.at("0")));

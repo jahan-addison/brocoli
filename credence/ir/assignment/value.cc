@@ -81,7 +81,8 @@ void insert_union_tag(Context& context, LValue const& lhs, LValue const& rhs)
 {
     auto& frame = context.frame;
     auto is_vector = [&](LValue const& label) {
-        return context.objects.vector_contains(type::from_lvalue_offset(label));
+        return context.objects.vector_contains(
+            type::from_lvalue_offset(label), context.frame);
     };
     auto is_union_tag = [&](LValue const& label) {
         return context.objects.is_union_variable(label, frame);
@@ -93,7 +94,9 @@ void insert_union_tag(Context& context, LValue const& lhs, LValue const& rhs)
         m::pattern | m::app(is_vector, true) =
             [&] {
                 auto const& data =
-                    context.objects.get_vector(type::from_lvalue_offset(rhs))
+                    context.objects
+                        .get_vector(
+                            type::from_lvalue_offset(rhs), context.frame)
                         .data;
                 auto offset = util::contains(rhs, "[")
                                   ? type::from_decay_offset(rhs)

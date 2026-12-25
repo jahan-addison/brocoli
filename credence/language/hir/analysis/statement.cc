@@ -16,6 +16,7 @@
 #include <credence/error.h> // for credence_assert, credence_assert_equal
 #include <credence/language/expression/expression.h> // for transform
 #include <credence/language/literal.h> // for NULL_LITERAL, WORD_LITERAL
+#include <credence/object/vector.h>    // for Vector
 #include <easyjson.h>                  // for JSON
 #include <fmt/format.h>                // for format
 #include <matchit.h>                   // for pattern, match, _
@@ -97,6 +98,10 @@ void check_auto_statement(Context& context, Node const& node)
                             { "byte", size }
                     });
                     frame.vectors[name].size = static_cast<std::size_t>(size);
+                    context.objects->get_stack_frame(context.scope.label())
+                        .vectors.insert(name,
+                            object::Vector{
+                                name, static_cast<std::size_t>(size) });
                 },
             m::pattern | "indirect_lvalue" =
                 [&] {

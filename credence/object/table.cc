@@ -156,6 +156,31 @@ void Data_Section::insert(type::Typed_RValue const& rvalue)
 
 namespace detail {
 
+/**
+ * @brief Get a vector, a local of a stack frame before a global, or nullptr
+ */
+Vector const* find_vector(std::string_view label,
+    Function const& stack_frame,
+    Vectors const& vectors)
+{
+    if (stack_frame.vectors.contains(label))
+        return &stack_frame.vectors.at(label);
+    if (vectors.contains(label))
+        return &vectors.at(label).get();
+    return nullptr;
+}
+
+/**
+ * @brief Get a vector's element, or an empty rvalue for an offset with no
+ * element
+ */
+type::Typed_RValue get_vector_element(Vector const& vector,
+    RValue const& offset)
+{
+    return vector.data.contains(offset) ? vector.data.at(offset)
+                                        : type::Typed_RValue{};
+}
+
 type::Typed_RValue get_rvalue_at_lvalue_object_storage(LValue const& lvalue,
     Function const& stack_frame,
     Vectors const& vectors,
@@ -189,8 +214,9 @@ struct Vector_Offset
         if (stack_frame_.is_parameter(offset)) {
             return true;
         }
-        return vectors_.at(address).get().data.contains(
-            get_rvalue_offset_of_vector(offset));
+        auto const* vector = find_vector(address, stack_frame_, vectors_);
+        credence_assert(vector != nullptr);
+        return vector->data.contains(get_rvalue_offset_of_vector(offset));
     }
 
     /**
@@ -239,7 +265,8 @@ type::Typed_RValue get_rvalue_at_vector_object_storage(LValue const& lvalue,
             lvalue,
             location);
 
-    return vectors.at(address).get().data[offset_rvalue];
+    return get_vector_element(
+        *find_vector(address, stack_frame, vectors), offset_rvalue);
 }
 
 /**
@@ -263,7 +290,8 @@ type::Typed_RValue get_rvalue_at_lvalue_object_storage(LValue const& lvalue,
         return get_rvalue_at_lvalue_object_storage(
             address_at, stack_frame, vectors, location);
     }
-    if (vectors.contains(type::from_lvalue_offset(lvalue_reference)))
+    if (find_vector(
+            type::from_lvalue_offset(lvalue_reference), stack_frame, vectors))
         return get_rvalue_at_vector_object_storage(
             lvalue, stack_frame, vectors, location);
     if (type::is_typed_rvalue(lvalue))
@@ -286,8 +314,9 @@ Type get_type_from_object_data_type(LValue const& lvalue,
     if (is_vector_lvalue(lvalue)) {
         auto address = type::from_lvalue_offset(lvalue);
         auto offset = type::from_decay_offset(lvalue);
-        credence_assert(vectors.contains(address));
-        return vectors.at(address).get().data[offset].type;
+        auto const* vector = find_vector(address, stack_frame, vectors);
+        credence_assert(vector != nullptr);
+        return get_vector_element(*vector, offset).type;
     }
     return locals.get_symbol_by_name(lvalue).type;
 }

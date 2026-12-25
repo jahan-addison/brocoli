@@ -30,7 +30,7 @@ void insert_trivial_vector(Context& context,
     RValue const& rvalue)
 {
     auto vector_contains = [&](LValue const& label) {
-        return context.objects.vector_contains(label);
+        return context.objects.vector_contains(label, context.frame);
     };
     auto local_contains = [&](LValue const& label) {
         return object::local_contains(label, context.frame);
@@ -40,20 +40,23 @@ void insert_trivial_vector(Context& context,
         m::pattern | m::ds(m::app(vector_contains, true),
                          m::app(vector_contains, true)) =
             [&] {
-                auto value = context.objects.get_vector(rvalue).data["0"];
-                context.objects.get_vector(lvalue).data["0"] = std::move(value);
+                auto value =
+                    context.objects.get_vector(rvalue, context.frame).data["0"];
+                context.objects.get_vector(lvalue, context.frame).data["0"] =
+                    std::move(value);
             },
         m::pattern |
             m::ds(m::app(vector_contains, true), m::app(local_contains, true)) =
             [&] {
-                context.objects.get_vector(lvalue).data["0"] =
+                context.objects.get_vector(lvalue, context.frame).data["0"] =
                     locals.get_symbol_by_name(rvalue);
             },
         m::pattern |
             m::ds(m::app(local_contains, true), m::app(vector_contains, true)) =
             [&] {
-                locals.set_symbol_by_name(
-                    lvalue, context.objects.get_vector(rvalue).data["0"]);
+                locals.set_symbol_by_name(lvalue,
+                    context.objects.get_vector(rvalue, context.frame)
+                        .data["0"]);
             });
 }
 
@@ -67,7 +70,7 @@ void insert_vector(Context& context, LValue const& lvalue, RValue const& rvalue)
     RValue lvalue_offset{ "0" };
     RValue rvalue_offset{ "0" };
     auto vector_contains = [&](LValue const& label) {
-        return context.objects.vector_contains(label);
+        return context.objects.vector_contains(label, context.frame);
     };
     auto local_contains = [&](LValue const& label) {
         return object::local_contains(label, context.frame);
@@ -95,15 +98,17 @@ void insert_vector(Context& context, LValue const& lvalue, RValue const& rvalue)
             [&] {
                 // copy first, the left-hand-side may insert into the same
                 // vector, e.g. `v[1] = v[0]`
-                auto value = context.objects.get_vector(rvalue_direct)
-                                 .data[rvalue_offset];
-                context.objects.get_vector(lvalue_direct).data[lvalue_offset] =
-                    std::move(value);
+                auto value =
+                    context.objects.get_vector(rvalue_direct, context.frame)
+                        .data[rvalue_offset];
+                context.objects.get_vector(lvalue_direct, context.frame)
+                    .data[lvalue_offset] = std::move(value);
             },
         m::pattern |
             m::ds(m::app(vector_contains, true), m::app(local_contains, true)) =
             [&] {
-                context.objects.get_vector(lvalue_direct).data[lvalue_offset] =
+                context.objects.get_vector(lvalue_direct, context.frame)
+                    .data[lvalue_offset] =
                     locals.get_symbol_by_name(rvalue_direct);
             },
         m::pattern |
@@ -113,7 +118,8 @@ void insert_vector(Context& context, LValue const& lvalue, RValue const& rvalue)
                     rvalue_offset = type::get_value_from_typed_rvalue(
                         context.objects.get_rvalue_at_lvalue_object_storage(
                             rvalue_offset, frame));
-                auto& vector = context.objects.get_vector(rvalue_direct);
+                auto& vector =
+                    context.objects.get_vector(rvalue_direct, context.frame);
                 if (vector.data.empty())
                     return;
                 // an offset not known at compile time, e.g. `x[errno]`,
@@ -133,10 +139,11 @@ bool is_trivial_vector_assignment(Context& context,
     LValue const& lhs,
     LValue const& rhs)
 {
-    return (context.objects.vector_contains(lhs) and
-               context.objects.get_vector(lhs).data.size() == 1) or
-           (context.objects.vector_contains(rhs) and
-               context.objects.get_vector(rhs).data.size() == 1);
+    return (context.objects.vector_contains(lhs, context.frame) and
+               context.objects.get_vector(lhs, context.frame).data.size() ==
+                   1) or
+           (context.objects.vector_contains(rhs, context.frame) and
+               context.objects.get_vector(rhs, context.frame).data.size() == 1);
 }
 
 } // namespace credence::ir::assignment

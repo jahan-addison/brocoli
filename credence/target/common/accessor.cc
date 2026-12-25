@@ -263,7 +263,7 @@ Size Buffer_Accessor::get_size_of_string_lvalue_buffer_address(
 
     if (is_global_vector(lhs)) {
         std::string key{};
-        auto& vector = pimpl->table->get_vector(lhs);
+        auto& vector = pimpl->table->get_vector(lhs, frame);
         if (util::is_numeric(offset)) {
             key = offset;
         } else {
@@ -276,7 +276,7 @@ Size Buffer_Accessor::get_size_of_string_lvalue_buffer_address(
 
     if (is_vector_offset(lvalue)) {
         std::string key{};
-        auto& vector = pimpl->table->get_vector(lhs);
+        auto& vector = pimpl->table->get_vector(lhs, frame);
         if (util::is_numeric(offset)) {
             key = offset;
         } else {
@@ -552,13 +552,16 @@ auto Vector_Accessor<Entry>::get_offset_from_hoisted_symbols(
     auto& frame = stack_frame_.get_stack_frame();
     auto index = table_->get_rvalue_at_lvalue_object_storage(offset, frame);
     auto key = type::get_value_from_typed_rvalue(index);
-    if (!table_->get_vector(vector).data.contains(key))
+    if (!table_->get_vector(vector, stack_frame_.get_stack_frame())
+            .data.contains(key))
         throw_compiletime_error(
             fmt::format(
                 "Invalid out-of-range index '{}' on vector lvalue", key),
             vector);
     return std::make_pair(offsets_.at(vector).at(key),
-        get_size_from_vector_offset(table_->get_vector(vector).data.at(key)));
+        get_size_from_vector_offset(
+            table_->get_vector(vector, stack_frame_.get_stack_frame())
+                .data.at(key)));
 }
 
 /**
@@ -585,14 +588,16 @@ auto Vector_Accessor<Entry>::get_offset_from_integer_rvalue(
     LValue const& vector,
     RValue const& offset) -> Entry_Pair
 {
-    if (!table_->get_vector(vector).data.contains(offset))
+    if (!table_->get_vector(vector, stack_frame_.get_stack_frame())
+            .data.contains(offset))
         throw_compiletime_error(
             fmt::format(
                 "Invalid out-of-range index '{}' on vector lvalue", offset),
             vector);
     return std::make_pair(offsets_.at(vector).at(offset),
         get_size_from_vector_offset(
-            table_->get_vector(vector).data.at(offset)));
+            table_->get_vector(vector, stack_frame_.get_stack_frame())
+                .data.at(offset)));
 }
 
 /**
@@ -603,7 +608,9 @@ auto Vector_Accessor<Entry>::get_offset_from_trivial_vector(
     LValue const& vector) -> Entry_Pair
 {
     return std::make_pair(0UL,
-        get_size_from_vector_offset(table_->get_vector(vector).data.at("0")));
+        get_size_from_vector_offset(
+            table_->get_vector(vector, stack_frame_.get_stack_frame())
+                .data.at("0")));
 }
 
 /**
@@ -636,7 +643,9 @@ auto Vector_Accessor<Entry>::get_offset_address(LValue const& lvalue,
         return get_offset_from_integer_rvalue(vector, offset);
 
     return std::make_pair(0UL,
-        get_size_from_vector_offset(table_->get_vector(vector).data.at("0")));
+        get_size_from_vector_offset(
+            table_->get_vector(vector, stack_frame_.get_stack_frame())
+                .data.at("0")));
 }
 
 template class Vector_Accessor<Size>;

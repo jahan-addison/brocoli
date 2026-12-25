@@ -672,7 +672,8 @@ void IR_Instruction_Visitor::from_locl_ita(ir::Quadruple const& inst)
     auto& table = accessor_->ir().get_table();
     auto& stack = accessor_->stack();
     auto is_vector = [&](RValue const& rvalue) {
-        return table->vector_contains(type::from_lvalue_offset(rvalue));
+        return table->vector_contains(
+            type::from_lvalue_offset(rvalue), stack_frame_.get_stack_frame());
     };
     m::match(locl_lvalue)(
         m::pattern | m::app(type::is_dereference_expression, true) =
@@ -684,7 +685,8 @@ void IR_Instruction_Visitor::from_locl_ita(ir::Quadruple const& inst)
             },
         m::pattern | m::app(is_vector, true) =
             [&] {
-                auto& vector = table->get_vector(locl_lvalue);
+                auto& vector = table->get_vector(
+                    locl_lvalue, stack_frame_.get_stack_frame());
                 auto size = stack->get_stack_size_from_table_vector(vector);
                 stack->set_address_from_size(locl_lvalue, size);
             },

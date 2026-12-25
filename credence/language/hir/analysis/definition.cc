@@ -69,7 +69,6 @@ void define_definitions(Context& context, Node const& node)
             define_vector_definition(context, definition);
     if (node.has_key("right"))
         define_declarations(context, node["right"]);
-    define_vector_definitions_from_symbols(context);
     define_vector_definitions_from_globals(context);
     for (auto& definition : definitions)
         if (definition["node"].to_string() == "function_definition")
@@ -309,23 +308,6 @@ void define_function_definition(Context& context, Node const& node)
 
     check_statement(context, node["right"]);
     context.scope.close();
-}
-
-/**
- * @brief Construct table of vector symbols and size allocation
- */
-void define_vector_definitions_from_symbols(Context& context)
-{
-    auto keys = context.objects->hoisted_symbols().dump_keys();
-    for (LValue const& key : keys) {
-        if (context.objects->hoisted_symbols()[key]["type"].to_string() ==
-            "vector_lvalue") {
-            auto size = static_cast<std::size_t>(
-                context.objects->hoisted_symbols()[key]["size"].to_int());
-            if (!context.objects->vector_contains(key))
-                context.objects->set_vector_definition(key, size);
-        }
-    }
 }
 
 /**

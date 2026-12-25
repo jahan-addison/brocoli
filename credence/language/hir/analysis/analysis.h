@@ -192,7 +192,6 @@ void define_global_vector(Context& context,
     Label const& name,
     std::size_t size,
     Node const& values);
-void define_vector_definitions_from_symbols(Context& context);
 void define_vector_definitions_from_globals(Context& context);
 void set_union_tag_symbols(Context& context);
 

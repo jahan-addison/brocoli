@@ -130,14 +130,15 @@ TEST_CASE_FIXTURE(Frame_Fixture, "define_vector_definitions_from_globals")
     locals.set_symbol_by_name("mess", credence::type::NULL_RVALUE_LITERAL);
     locals.set_symbol_by_name("putchar", credence::type::NULL_RVALUE_LITERAL);
     locals.set_symbol_by_name("unit", credence::type::NULL_RVALUE_LITERAL);
-    REQUIRE(table->get_vectors().size() == 4);
-    REQUIRE(table->get_vector("mess").data.size() == 6);
-    REQUIRE(table->get_vector("putchar").data.size() == 1);
-    REQUIRE(table->get_vector("putchar").data["0"].value == "puts");
-    REQUIRE(table->get_vector("unit").data["0"].value == "10");
-    REQUIRE(table->get_vector("unit").data["0"].type == "int");
-    REQUIRE(table->get_vector("mess").data["0"].value == "too bad");
-    REQUIRE(table->get_vector("mess").data["1"].value == "tough luck");
+    REQUIRE(table->get_vectors().size() == 3);
+    REQUIRE(table->get_stack_frame("main").vectors.at("x").size == 50);
+    REQUIRE(table->get_global_vector("mess").data.size() == 6);
+    REQUIRE(table->get_global_vector("putchar").data.size() == 1);
+    REQUIRE(table->get_global_vector("putchar").data["0"].value == "puts");
+    REQUIRE(table->get_global_vector("unit").data["0"].value == "10");
+    REQUIRE(table->get_global_vector("unit").data["0"].type == "int");
+    REQUIRE(table->get_global_vector("mess").data["0"].value == "too bad");
+    REQUIRE(table->get_global_vector("mess").data["1"].value == "tough luck");
 }
 
 TEST_CASE_FIXTURE(Frame_Fixture, "from_label_ita")

@@ -518,7 +518,8 @@ class Address_Accessor
   protected:
     // a global vector is a pointer in the object table's globals
     Operand_Lambda is_vector = [&](RValue const& rvalue) {
-        return table_->vector_contains(type::from_lvalue_offset(rvalue));
+        return table_->vector_contains(
+            type::from_lvalue_offset(rvalue), stack_frame_.get_stack_frame());
     };
     Operand_Lambda is_global_vector = [&](RValue const& rvalue) {
         auto rvalue_reference = type::from_lvalue_offset(rvalue);

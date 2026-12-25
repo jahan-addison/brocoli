@@ -489,7 +489,8 @@ Operand_Size Unary_Operator_Inserter::get_operand_size_from_lvalue_reference(
     auto& instructions = accessor_->instructions()->get_instructions();
     auto is_vector = [&](RValue const& rvalue) {
         return accessor_->ir().get_table()->vector_contains(
-            type::from_lvalue_offset(rvalue));
+            type::from_lvalue_offset(rvalue),
+            accessor_->get_frame_in_memory().get_stack_frame());
     };
     auto is_address = [&](RValue const& rvalue) {
         return accessor_->devices().is_lvalue_allocated_in_memory(rvalue);
@@ -553,7 +554,8 @@ Storage Unary_Operator_Inserter::insert_from_unary_operator_rvalue(
     RValue rvalue = type::get_unary_rvalue_reference(expr);
     auto is_vector = [&](RValue const& rvalue) {
         return accessor_->ir().get_table()->vector_contains(
-            type::from_lvalue_offset(rvalue));
+            type::from_lvalue_offset(rvalue),
+            accessor_->get_frame_in_memory().get_stack_frame());
     };
     auto is_address = [&](RValue const& rvalue) {
         return accessor_->devices().is_lvalue_allocated_in_memory(rvalue);
@@ -1810,7 +1812,9 @@ bool Operand_Inserter::is_local_vector_offset(RValue const& rvalue)
 {
     auto const& table = accessor_->ir().get_table();
     auto label = type::from_lvalue_offset(rvalue);
-    return is_vector_offset(rvalue) and table->vector_contains(label) and
+    return is_vector_offset(rvalue) and
+           table->vector_contains(
+               label, accessor_->get_frame_in_memory().get_stack_frame()) and
            not table->globals().is_pointer(label) and
            accessor_->stack()->is_allocated(label);
 }
@@ -1827,7 +1831,8 @@ Storage Operand_Inserter::get_operand_storage_from_local_vector_offset(
     auto& table = accessor_->ir().get_table();
     auto label = type::from_lvalue_offset(rvalue);
     auto offset = type::from_decay_offset(rvalue);
-    auto& vector = table->get_vector(label);
+    auto& vector = table->get_vector(
+        label, accessor_->get_frame_in_memory().get_stack_frame());
     auto vector_s =
         accessor_->stack()->get_stack_offset_from_table_vector_index(
             label, offset, vector);
@@ -1861,13 +1866,14 @@ Register Operand_Inserter::insert_operand_into_accumulator(RValue const& rvalue)
 /**
  * @brief Get the size of a pointer's pointee
  *
- * A parameter points to a word
+ * A parameter, or a pointer to a parameter, points to a word
  */
 Size Operand_Inserter::get_pointee_size(LValue const& pointer)
 {
     auto& frame = stack_frame_.get_stack_frame();
     auto& table = accessor_->ir().get_table();
-    if (!frame.locals.is_pointer(pointer))
+    if (!frame.locals.is_pointer(pointer) or
+        frame.is_parameter(frame.locals.get_pointer_by_name(pointer)))
         return 4UL;
     auto data = table->get_rvalue_at_lvalue_object_storage(pointer, frame);
     return data.size == 8UL ? 8UL : 4UL;
@@ -1963,7 +1969,8 @@ Invocation_Inserter::get_operands_storage_from_argument_stack()
                 std::get<Register>(operand) == Register::x15) {
                 auto lhs = type::from_lvalue_offset(rvalue);
                 auto offset = type::from_decay_offset(rvalue);
-                auto& vector = table->get_vector(lhs);
+                auto& vector = table->get_vector(
+                    lhs, accessor_->get_frame_in_memory().get_stack_frame());
                 auto vector_s = accessor_->stack()
                                     ->get_stack_offset_from_table_vector_index(
                                         lhs, offset, vector);

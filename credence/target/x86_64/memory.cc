@@ -171,7 +171,7 @@ Address_Accessor::get_lvalue_address_and_insertion_instructions(
                 common::assembly::make_array_immediate(rip_arithmetic);
         }
     } else if (is_vector_offset(lvalue)) {
-        auto& vector = table_->get_vector(lhs);
+        auto& vector = table_->get_vector(lhs, stack_frame_.get_stack_frame());
         instructions.first = stack_->get_stack_offset_from_table_vector_index(
             lhs, offset, vector);
 

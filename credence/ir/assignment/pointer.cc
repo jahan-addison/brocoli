@@ -49,14 +49,14 @@ void insert_pointer_or_vector(Context& context,
         if (type::is_typed_rvalue(rvalue)) {
             auto value = type::get_typed_rvalue_from_string(rvalue);
             context.objects.data().insert(value);
-            if (context.objects.vector_contains(lhs_lvalue))
-                context.objects.get_vector(lhs_lvalue).data[offset] =
-                    std::move(value);
+            if (context.objects.vector_contains(lhs_lvalue, context.frame))
+                context.objects.get_vector(lhs_lvalue, context.frame)
+                    .data[offset] = std::move(value);
         }
         return;
     }
     // a literal assigned to a global, `ratio = 2.5;`, goes in the data section
-    if (context.objects.vector_contains(lvalue) and
+    if (context.objects.vector_contains(lvalue, context.frame) and
         type::is_typed_rvalue(rvalue))
         context.objects.data().insert(
             type::get_typed_rvalue_from_string(rvalue));
@@ -92,8 +92,8 @@ void insert_pointer_or_vector_lvalue(Context& context,
         insert_dereference(context, lvalue, rvalue);
         return;
     }
-    if (context.objects.is_vector(lvalue) or
-        context.objects.is_vector(rvalue)) {
+    if (context.objects.is_vector(lvalue, context.frame) or
+        context.objects.is_vector(rvalue, context.frame)) {
         insert_vector(context, lvalue, rvalue);
         return;
     }
@@ -142,7 +142,7 @@ void insert_pointer(Context& context,
         return;
     }
     // pointer to string storage in a vector
-    if (context.objects.is_vector(rvalue) and
+    if (context.objects.is_vector(rvalue, context.frame) and
         type::get_type_from_typed_rvalue(
             context.objects.get_rvalue_at_lvalue_object_storage(
                 rvalue, frame)) == "string")

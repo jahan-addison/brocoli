@@ -1074,7 +1074,8 @@ Storage Unary_Operator_Inserter::insert_from_unary_operator_rvalue(
     RValue rvalue = type::get_unary_rvalue_reference(expr);
     auto is_vector = [&](RValue const& rvalue) {
         return table_accessor.get_table()->vector_contains(
-            type::from_lvalue_offset(rvalue));
+            type::from_lvalue_offset(rvalue),
+            accessor_->get_frame_in_memory().get_stack_frame());
     };
 
     if (stack->contains(rvalue)) {
@@ -1733,7 +1734,9 @@ std::optional<Register> Expression_Inserter::insert_from_address_of_value(
     auto label = type::from_lvalue_offset(lvalue);
     auto is_argument = index + 1 < ir_instructions.size() and
                        is_parameter(std::get<1>(ir_instructions.at(index + 1)));
-    if ((is_vector_offset(lvalue) and table->vector_contains(label)) or
+    if ((is_vector_offset(lvalue) and
+            table->vector_contains(
+                label, accessor_->get_frame_in_memory().get_stack_frame())) or
         (is_argument and accessor_->stack()->is_allocated(lvalue))) {
         auto [address, address_inst] =
             accessor_->addresses()

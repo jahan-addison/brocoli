@@ -247,7 +247,8 @@ Address_Accessor::get_lvalue_address_and_from_unary_and_vectors(
     m::match(lvalue)(
         m::pattern | m::app(is_global_vector, true) =
             [&] {
-                credence_assert(table_->vector_contains(lhs));
+                credence_assert(table_->vector_contains(
+                    lhs, stack_frame_.get_stack_frame()));
                 if (table_->globals().is_pointer(lhs)) {
                     auto offset_storage =
                         vector_accessor_.get_offset_address(lvalue, offset);
@@ -267,7 +268,8 @@ Address_Accessor::get_lvalue_address_and_from_unary_and_vectors(
             },
         m::pattern | m::app(is_vector_offset, true) =
             [&] {
-                auto& vector = table_->get_vector(lhs);
+                auto& vector =
+                    table_->get_vector(lhs, stack_frame_.get_stack_frame());
                 auto vector_s =
                     stack_->get_stack_offset_from_table_vector_index(
                         lhs, offset, vector);

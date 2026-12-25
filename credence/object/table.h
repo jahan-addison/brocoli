@@ -39,7 +39,8 @@
  * vector, union, and global, ir::Frame_Visitor defines the labels and locals of
  * each frame and binds the IR to them, and each backend allocates and addresses
  * memory from it. A definition is in definition.h and is const after the HIR,
- * and each function's frame and its union variables are in frame.h.
+ * and each function's frame, with its local vectors and union variables, is in
+ * frame.h.
  *
  *   union value_t { integer 0, pair (0, 0) };
  *
@@ -51,13 +52,11 @@
  *
  * Becomes:
  *
- *  * a Vector "array" of size 10, where array[5] is (42:int:4)
- *
  *  * a Tagged_Union "value_t", where "integer" is (0:int:4) and "pair" is a
  *    Vector of two ints
  *
- *  * a Function "main", with "array" in its locals and "v" of "value_t" in
- *    its union locals
+ *  * a Function "main", with a Vector "array" of size 10 in its vectors, where
+ *    array[5] is (42:int:4), and "v" of "value_t" in its union locals
  *
  ****************************************************************************/
 
@@ -104,11 +103,12 @@ class Object_Table
 
   public:
     /**
-     * @brief Check if a vector is defined in the object table
+     * @brief Check if a vector is a local of a stack frame, or a global
      */
-    [[nodiscard]] constexpr bool vector_contains(std::string_view lvalue) const
+    [[nodiscard]] constexpr bool vector_contains(std::string_view lvalue,
+        Function const& frame) const
     {
-        return vectors_.contains(lvalue);
+        return frame.vectors.contains(lvalue) or vectors_.contains(lvalue);
     }
 
     /**
@@ -120,14 +120,31 @@ class Object_Table
     }
 
     /**
-     * @brief Get a label's vector definition in the object table
+     * @brief Get a vector, a local of a stack frame before a global
      */
-    [[nodiscard]] Vector& get_vector(std::string_view label)
+    [[nodiscard]] Vector& get_vector(std::string_view label, Function& frame)
+    {
+        if (frame.vectors.contains(label))
+            return frame.vectors.at(label);
+        return get_global_vector(label);
+    }
+    [[nodiscard]] Vector const& get_vector(std::string_view label,
+        Function const& frame) const
+    {
+        if (frame.vectors.contains(label))
+            return frame.vectors.at(label);
+        return get_global_vector(label);
+    }
+
+    /**
+     * @brief Get a global vector
+     */
+    [[nodiscard]] Vector& get_global_vector(std::string_view label)
     {
         credence_assert(vectors_.contains(label));
         return vectors_.at(label);
     }
-    [[nodiscard]] Vector const& get_vector(std::string_view label) const
+    [[nodiscard]] Vector const& get_global_vector(std::string_view label) const
     {
         credence_assert(vectors_.contains(label));
         return vectors_.at(label);
@@ -149,13 +166,14 @@ class Object_Table
 
     /**
      * @brief Check if an rvalue, or an element's vector such as `v[2]`, is a
-     * program vector
+     * vector of a stack frame or a global
      */
-    [[nodiscard]] bool is_vector(std::string_view rvalue) const
+    [[nodiscard]] bool is_vector(std::string_view rvalue,
+        Function const& frame) const
     {
         if (util::contains(rvalue, "["))
-            return vectors_.contains(type::from_lvalue_offset(rvalue));
-        return vectors_.contains(rvalue);
+            return vector_contains(type::from_lvalue_offset(rvalue), frame);
+        return vector_contains(rvalue, frame);
     }
 
     /**
@@ -165,7 +183,8 @@ class Object_Table
     [[nodiscard]] bool is_vector_or_pointer(std::string_view rvalue,
         Function const& stack_frame) const
     {
-        return is_vector(rvalue) or is_pointer(rvalue, stack_frame) or
+        return is_vector(rvalue, stack_frame) or
+               is_pointer(rvalue, stack_frame) or
                type::is_dereference_expression(rvalue);
     }
 
@@ -255,7 +274,7 @@ class Object_Table
      */
     [[nodiscard]] bool is_global_vector(std::string_view label) const
     {
-        return vector_contains(label) and globals_.is_pointer(label);
+        return vectors_.contains(label) and globals_.is_pointer(label);
     }
 
     /**
@@ -299,7 +318,7 @@ class Object_Table
 
   public:
     /**
-     * @brief Get the program's functions and vectors, read-only and in
+     * @brief Get the program's functions and global vectors, read-only and in
      * insertion order
      */
     [[nodiscard]] Functions const& get_functions() const { return functions_; }

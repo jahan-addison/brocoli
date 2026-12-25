@@ -32,8 +32,8 @@
 /****************************************************************************
  * Function Frame
  *
- * The record of a function in the object table, where its parameters are
- * defined by the HIR, and its labels, locals, union variables, and
+ * The record of a function in the object table, where its parameters and
+ * vectors are defined by the HIR, and its labels, locals, union variables, and
  * temporaries are defined and bound by the IR, and the queries of a single
  * frame, such as whether an rvalue is a pointer or what a temporary holds.
  *
@@ -167,6 +167,7 @@ class Function
     // defined by the HIR
     Label symbol{};
     Parameters parameters{};
+    Ordered_Map<LValue, Vector> vectors{};
     // defined and bound by the IR
     Labels labels{};
     Locals locals{};
