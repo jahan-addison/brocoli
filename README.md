@@ -209,7 +209,7 @@ flowchart LR
         direction LR
         A[Brocoli source] --> B(Lexer)
         B --> C(Parser)
-        C --> S(Symbol_Builder)
+        C --> S(Hoisting)
         C --> AN(hir::analysis)
         S --> AN
     end

@@ -6,8 +6,8 @@
 #include <credence/ir/ita.h>     // for Instruction, Quadruple, emit_to, emit
 #include <credence/ir/visitor.h> // for Frame_Visitor
 #include <credence/language/hir/analysis/analysis.h> // for analyze
+#include <credence/language/hoisting.h>              // for hoist_symbols
 #include <credence/language/parser/parser.h>         // for parse
-#include <credence/language/symbol_builder.h>        // for Symbol_Builder
 #include <credence/map.h>                            // for Ordered_Map
 #include <credence/object/table.h> // for Object, Function, Vector
 #include <credence/symbol.h>       // for Symbol_Table
@@ -592,7 +592,7 @@ main() {
   y = n.cd;
 }
 )b");
-    auto symbols = credence::language::Symbol_Builder::build(ast);
+    auto symbols = credence::language::hoist_symbols(ast);
     auto ir = credence::ir::make_ir(symbols, ast);
     auto const& main = ir.objects->get_stack_frame("main");
 

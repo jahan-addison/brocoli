@@ -3,14 +3,14 @@
 #include <credence/ir/generator.h> // for make_ir, emit
 #include <credence/ir/ita.h>       // for ITA_Context, make_ita_instructions
 #include <credence/ir/statement/statement.h> // for build_from_block_statement
+#include <credence/language/hoisting.h>      // for hoist_symbols
 #include <credence/language/literal.h> // for Value_Type, TYPE_LITERAL, Byte, NULL_L...
-#include <credence/language/parser/parser.h>  // for parse
-#include <credence/language/symbol_builder.h> // for Symbol_Builder
-#include <credence/symbol.h>                  // for Symbol_Table
-#include <credence/util.h>                    // for AST_Node
-#include <deque>                              // for deque
-#include <easyjson.h>                         // for JSON
-#include <map>                                // for map
+#include <credence/language/parser/parser.h> // for parse
+#include <credence/symbol.h>                 // for Symbol_Table
+#include <credence/util.h>                   // for AST_Node
+#include <deque>                             // for deque
+#include <easyjson.h>                        // for JSON
+#include <map>                               // for map
 
 #include <sstream>        // for basic_ostringstream, ostringstream
 #include <string>         // for basic_string, allocator, char_traits
@@ -1103,7 +1103,7 @@ x = _t3;
 inline std::string emit_ir_from_source(std::string const& source)
 {
     auto ast = credence::language::parser::parse(source);
-    auto symbols = credence::language::Symbol_Builder::build(ast);
+    auto symbols = credence::language::hoist_symbols(ast);
     std::ostringstream os;
     credence::ir::emit(os, symbols, ast);
     return os.str();
@@ -1251,7 +1251,7 @@ TEST_CASE_FIXTURE(ITA_Fixture, "ir/ita.cc: build_from_union_definition")
     using namespace credence;
     auto ast = language::parser::parse(
         R"b(union value_t { integer 0, text "", pair (0, 0) };)b");
-    auto symbols = language::Symbol_Builder::build(ast);
+    auto symbols = language::hoist_symbols(ast);
     auto ita = ITA_hoisted(symbols);
     credence::ir::build_from_union_definition(ita, ast["left"][0]);
 

@@ -11,7 +11,7 @@
  * for the full text of these licenses.
  ****************************************************************************/
 
-#include "symbol_builder.h"
+#include "hoisting.h"
 
 #include <easyjson.h> // for JSON
 #include <matchit.h>  // for match, pattern
@@ -27,7 +27,7 @@
  * a global union variable the label of its union.
  *
  * Not to be confused with the Symbol_Table template in symbol.h -
- * Symbol_Builder builds the program-wide "internal symbols" table handed to
+ * hoist_symbols builds the program-wide "internal symbols" table handed to
  * expression::transform and the IR, alongside the per-scope Symbol_Table
  * instances.
  *
@@ -40,49 +40,59 @@ namespace credence::language {
 namespace m = matchit;
 
 /**
+ * @brief Hoist the symbols of a program into a table
+ */
+util::AST_Node hoist_symbols(util::AST_Node const& program)
+{
+    util::AST_Node table{};
+    hoist_node(table, program);
+    return table;
+}
+
+/**
  * @brief Recurse into "left"/"right" before dispatching on the node type
  *
  * Children are visited before their parent acts on them, matching the
  * bottom-up order augur's Lark transform.
  */
-void Symbol_Builder::visit(util::AST_Node const& node)
+void hoist_node(util::AST_Node& table, util::AST_Node const& node)
 {
     m::match(node.JSON_type())(
         m::pattern | util::AST_Node::Class::Array =
             [&] {
                 for (auto& child : node.array_range())
-                    visit(child);
+                    hoist_node(table, child);
             },
         m::pattern | util::AST_Node::Class::Object =
             [&] {
                 if (node.has_key("left"))
-                    visit(node["left"]);
+                    hoist_node(table, node["left"]);
                 if (node.has_key("right"))
-                    visit(node["right"]);
+                    hoist_node(table, node["right"]);
 
                 m::match(node["node"].to_string())(
                     m::pattern | "function_definition" =
-                        [&] { visit_function_definition(node); },
+                        [&] { hoist_function_definition(table, node); },
                     m::pattern | "vector_definition" =
-                        [&] { visit_vector_definition(node); },
+                        [&] { hoist_vector_definition(table, node); },
                     m::pattern | "union_definition" =
-                        [&] { visit_union_definition(node); },
+                        [&] { hoist_union_definition(table, node); },
                     m::pattern | "declaration" =
                         [&] {
                             if (node["root"].to_string() == "variable")
-                                visit_variable_declaration(node);
+                                hoist_variable_declaration(table, node);
                             if (node["root"].to_string() == "union")
-                                visit_union_declaration(node);
+                                hoist_union_declaration(table, node);
                         },
-                    m::pattern | "lvalue" = [&] { visit_lvalue(node); },
+                    m::pattern | "lvalue" = [&] { hoist_lvalue(table, node); },
                     m::pattern | "indirect_lvalue" =
-                        [&] { visit_indirect_lvalue(node); },
-                    m::pattern |
-                        "vector_lvalue" = [&] { visit_vector_lvalue(node); },
+                        [&] { hoist_indirect_lvalue(table, node); },
+                    m::pattern | "vector_lvalue" =
+                        [&] { hoist_vector_lvalue(table, node); },
                     m::pattern | "statement" =
                         [&] {
                             if (node["root"].to_string() == "label")
-                                visit_label_statement(node);
+                                hoist_label_statement(table, node);
                         },
                     m::pattern | m::_ = [&] {});
             },
@@ -92,13 +102,14 @@ void Symbol_Builder::visit(util::AST_Node const& node)
 /**
  * @brief Create a function_definition entry and whether it returns a value
  */
-void Symbol_Builder::visit_function_definition(util::AST_Node const& node)
+void hoist_function_definition(util::AST_Node& table,
+    util::AST_Node const& node)
 {
     auto name = node["root"].to_string();
     auto body = node["right"]["left"].to_deque();
 
-    table_[name] = util::AST::object();
-    auto& entry = table_[name];
+    table[name] = util::AST::object();
+    auto& entry = table[name];
     entry["type"] = "function_definition";
     // "void" is false when the body ends in a return, and absent otherwise
     if (body.size() > 0 && body.back()["root"].to_string() == "return")
@@ -108,11 +119,11 @@ void Symbol_Builder::visit_function_definition(util::AST_Node const& node)
 /**
  * @brief Create a vector_definition entry and its size, if given
  */
-void Symbol_Builder::visit_vector_definition(util::AST_Node const& node)
+void hoist_vector_definition(util::AST_Node& table, util::AST_Node const& node)
 {
     auto name = node["root"].to_string();
-    table_[name] = util::AST::object();
-    auto& entry = table_[name];
+    table[name] = util::AST::object();
+    auto& entry = table[name];
     entry["type"] = "vector_definition";
     if (node.has_key("left"))
         entry["size"] = node["left"]["root"].to_int();
@@ -121,22 +132,23 @@ void Symbol_Builder::visit_vector_definition(util::AST_Node const& node)
 /**
  * @brief Create a union_definition entry
  */
-void Symbol_Builder::visit_union_definition(util::AST_Node const& node)
+void hoist_union_definition(util::AST_Node& table, util::AST_Node const& node)
 {
     auto name = node["root"].to_string();
-    table_[name] = util::AST::object();
-    auto& entry = table_[name];
+    table[name] = util::AST::object();
+    auto& entry = table[name];
     entry["type"] = "union_definition";
 }
 
 /**
  * @brief Create a variable_declaration entry
  */
-void Symbol_Builder::visit_variable_declaration(util::AST_Node const& node)
+void hoist_variable_declaration(util::AST_Node& table,
+    util::AST_Node const& node)
 {
     auto name = node["left"].to_string();
-    table_[name] = util::AST::object();
-    table_[name]["type"] = "variable_declaration";
+    table[name] = util::AST::object();
+    table[name]["type"] = "variable_declaration";
 }
 
 /**
@@ -151,50 +163,50 @@ void Symbol_Builder::visit_variable_declaration(util::AST_Node const& node)
  *    k -> { type: union_declaration, union: data_t }
  *    j -> { type: union_declaration, union: data_t }
  */
-void Symbol_Builder::visit_union_declaration(util::AST_Node const& node)
+void hoist_union_declaration(util::AST_Node& table, util::AST_Node const& node)
 {
     auto label = node["left"].to_string();
     for (auto& ident : node["right"].array_range()) {
         auto name = ident["root"].to_string();
-        table_[name] = util::AST::object();
-        table_[name]["type"] = "union_declaration";
-        table_[name]["union"] = label;
+        table[name] = util::AST::object();
+        table[name]["type"] = "union_declaration";
+        table[name]["union"] = label;
     }
 }
 
 /**
  * @brief Create a label entry
  */
-void Symbol_Builder::visit_label_statement(util::AST_Node const& node)
+void hoist_label_statement(util::AST_Node& table, util::AST_Node const& node)
 {
     auto name = node["left"].to_deque().front().to_string();
-    table_[name] = util::AST::object();
-    table_[name]["type"] = "label";
+    table[name] = util::AST::object();
+    table[name]["type"] = "label";
 }
 
 /**
  * @brief Create a plain lvalue entry the first time a name is referenced
  */
-void Symbol_Builder::visit_lvalue(util::AST_Node const& node)
+void hoist_lvalue(util::AST_Node& table, util::AST_Node const& node)
 {
     auto name = node["root"].to_string();
-    if (!table_.has_key(name)) {
-        table_[name] = util::AST::object();
-        table_[name]["type"] = "lvalue";
+    if (!table.has_key(name)) {
+        table[name] = util::AST::object();
+        table[name]["type"] = "lvalue";
     }
 }
 
 /**
  * @brief Resolve a simple lvalue operand's entry to indirect_lvalue
  */
-void Symbol_Builder::visit_indirect_lvalue(util::AST_Node const& node)
+void hoist_indirect_lvalue(util::AST_Node& table, util::AST_Node const& node)
 {
     auto operand = node["left"];
     if (operand["root"].JSON_type() != util::AST_Node::Class::String)
         return;
     auto name = operand["root"].to_string();
-    if (table_.has_key(name))
-        table_[name]["type"] = "indirect_lvalue";
+    if (table.has_key(name))
+        table[name]["type"] = "indirect_lvalue";
 }
 
 /**
@@ -204,14 +216,14 @@ void Symbol_Builder::visit_indirect_lvalue(util::AST_Node const& node)
  * string, so unlike indirect_lvalue there is no separate lvalue node left
  * in the tree to have already seeded this entry.
  */
-void Symbol_Builder::visit_vector_lvalue(util::AST_Node const& node)
+void hoist_vector_lvalue(util::AST_Node& table, util::AST_Node const& node)
 {
     auto name = node["root"].to_string();
-    if (!table_.has_key(name)) {
-        table_[name] = util::AST::object();
-        table_[name]["type"] = "lvalue";
+    if (!table.has_key(name)) {
+        table[name] = util::AST::object();
+        table[name]["type"] = "lvalue";
     }
-    auto& entry = table_[name];
+    auto& entry = table[name];
     entry["type"] = "vector_lvalue";
 
     auto index = node["left"]["root"];

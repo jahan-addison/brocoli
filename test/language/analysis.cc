@@ -2,8 +2,8 @@
 
 #include <credence/error.h>                          // for Credence_Exception
 #include <credence/language/hir/analysis/analysis.h> // for Context, analyze
+#include <credence/language/hoisting.h>              // for hoist_symbols
 #include <credence/language/parser/parser.h>         // for parse
-#include <credence/language/symbol_builder.h>        // for Symbol_Builder
 #include <credence/object/table.h>                   // for Vector, Tagged_Union
 #include <credence/types.h>                          // for Typed_RValue
 #include <credence/util.h>                           // for STRINGIFY, contains
@@ -37,7 +37,7 @@ struct Analysis_Fixture
     static inline Context make_context(std::string const& source, Node& ast)
     {
         ast = credence::language::parser::parse(source);
-        auto symbols = credence::language::Symbol_Builder::build(ast);
+        auto symbols = credence::language::hoist_symbols(ast);
         auto context =
             Context{ .objects =
                          std::make_shared<credence::object::Object_Table>() };

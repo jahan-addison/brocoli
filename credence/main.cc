@@ -16,9 +16,9 @@
 #include <credence/ir/temporary/temporary.h>         // for queue_dump_stream
 #include <credence/language/expression/expression.h> // for hir_dump_stream
 #include <credence/language/hir/analysis/analysis.h> // for analyze
+#include <credence/language/hoisting.h>              // for hoist_symbols
 #include <credence/language/parser/parser.h>         // for parse
 #include <credence/language/printer.h>               // for print_ast
-#include <credence/language/symbol_builder.h>        // for Symbol_Builder
 #include <credence/target/arm64/generator.h>         // for emit
 #include <credence/target/common/assembly.h>         // for Arch_Type
 #include <credence/target/common/runtime.h>   // for add_stdlib_functions_t...
@@ -117,8 +117,7 @@ int main(int argc, const char* argv[])
             m::pattern | "parser" =
                 [&] {
                     ast["root"] = credence::language::parser::parse(source);
-                    symbols =
-                        credence::language::Symbol_Builder::build(ast["root"]);
+                    symbols = credence::language::hoist_symbols(ast["root"]);
                 },
             m::pattern | "json" =
                 [&] { ast["root"] = credence::util::AST_Node::load(source); },

@@ -2,13 +2,13 @@
 
 Initially, the source-to-AST step was an entirely separate, older Python project, [augur](https://github.com/jahan-addison/augur). It was built on [Lark](https://github.com/lark-parser/lark) and embedded into credence at runtime via pybind11. This folder is a native C++ replacement for that: a re2c-generated lexer and a hand-written recursive-descent parser. The parser started by producing the exact same JSON AST as augur's [`transformer.py`](https://github.com/jahan-addison/augur/blob/master/augur/transformer.py), so that the rest of the frontend did not need to change, and its AST has since grown with Brocoli - the program node and its declarations, unions, and `is` expressions.
 
-The lexer, symbol builder, literal, HIR, expression transformer, and precedence pieces are comparatively straightforward once you understand the parser's constraints. Here are the passes:
+The lexer, hoisting, literal, HIR, expression transformer, and precedence pieces are comparatively straightforward once you understand the parser's constraints. Here are the passes:
 
 ```mermaid
 flowchart LR
     A[Brocoli source] -->|lexer.re| B(Tokens)
     B -->|parser/| C(AST_Node)
-    C -->|symbol_builder.cc| H(Symbol_Builder)
+    C -->|hoisting.cc| H(Hoisted symbols)
     C -->|hir/analysis/| S(Semantic analysis)
     H --> S
     S -.->|rvalue| E
@@ -182,13 +182,13 @@ if (v is value.pair && v.pair[0] > 0) {
 }
 ```
 
-## Symbol Builder
+## Hoisting
 
-[`symbol_builder.h`](/credence/language/symbol_builder.h)'s `Symbol_Builder` builds the flat `name -> {type, size?, void?}` symbol table that augur's transformer used to build as a side effect of its transform. It walks the finished `AST_Node` tree post-order, so children are visited before their parent - the same bottom-up timing as the original Lark transform, quirks included (a function only ever gets `"void": false`, never `true`).
+[`hoisting.h`](/credence/language/hoisting.h)'s `hoist_symbols` builds the flat `name -> {type, size?, void?}` symbol table that augur's transformer used to build as a side effect of its transform. It walks the finished `AST_Node` tree post-order, so children are visited before their parent - the same bottom-up timing as the original Lark transform, quirks included (a function only ever gets `"void": false`, never `true`).
 
 The table also has an entry for each union definition, `union_definition`, each global variable, `variable_declaration`, and each global union variable, `union_declaration`, with the label of its union in `union`.
 
-This is not the `Symbol_Table` template in [`symbol.h`](/credence/symbol.h). That one maps lvalues to their `Literal` per scope, local and global, while `Symbol_Builder` builds the program-wide table handed to `expression::transform` and the IR.
+This is not the `Symbol_Table` template in [`symbol.h`](/credence/symbol.h). That one maps lvalues to their `Literal` per scope, local and global, while `hoist_symbols` builds the program-wide table handed to `expression::transform` and the IR.
 
 ## Literal
 

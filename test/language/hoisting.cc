@@ -1,7 +1,7 @@
 #include <doctest/doctest.h> // for ResultBuilder, CHECK, TestCase
 
-#include <credence/language/parser/parser.h>  // for parse
-#include <credence/language/symbol_builder.h> // for Symbol_Builder
+#include <credence/language/hoisting.h>      // for hoist_symbols
+#include <credence/language/parser/parser.h> // for parse
 
 #include <credence/util.h> // for STRINGIFY, read_file_from_path
 #include <easyjson.h>      // for JSON
@@ -30,167 +30,163 @@ inline std::filesystem::path get_root_path()
         auto source =                                                         \
             credence::util::read_file_from_path(source_path.string());        \
         auto ast = credence::language::parser::parse(source);                 \
-        auto actual = credence::language::Symbol_Builder::build(ast);         \
+        auto actual = credence::language::hoist_symbols(ast);                 \
         auto expected = easyjson::JSON::load_file(expected_path.string());    \
         CHECK(actual == expected);                                            \
     } while (0)
 
-TEST_CASE("symbol_builder.cc: function definition with no parameters")
+TEST_CASE("hoisting.cc: function definition with no parameters")
 {
     SETUP_PARSE_FIXTURE_AND_TEST_SYMBOLS("function_no_params");
 }
 
-TEST_CASE(
-    "symbol_builder.cc: function definition with parameters, has a return")
+TEST_CASE("hoisting.cc: function definition with parameters, has a return")
 {
     SETUP_PARSE_FIXTURE_AND_TEST_SYMBOLS("function_with_params");
 }
 
-TEST_CASE("symbol_builder.cc: vector definition, sized with initial values")
+TEST_CASE("hoisting.cc: vector definition, sized with initial values")
 {
     SETUP_PARSE_FIXTURE_AND_TEST_SYMBOLS("vector_sized_init");
 }
 
-TEST_CASE("symbol_builder.cc: vector definition, sized with no initial values")
+TEST_CASE("hoisting.cc: vector definition, sized with no initial values")
 {
     SETUP_PARSE_FIXTURE_AND_TEST_SYMBOLS("vector_no_size");
 }
 
-TEST_CASE("symbol_builder.cc: global variable declarations")
+TEST_CASE("hoisting.cc: global variable declarations")
 {
     SETUP_PARSE_FIXTURE_AND_TEST_SYMBOLS("variable_declaration");
 }
 
-TEST_CASE("symbol_builder.cc: auto statement, including a local vector")
+TEST_CASE("hoisting.cc: auto statement, including a local vector")
 {
     SETUP_PARSE_FIXTURE_AND_TEST_SYMBOLS("auto_statement");
 }
 
-TEST_CASE("symbol_builder.cc: extrn statement")
+TEST_CASE("hoisting.cc: extrn statement")
 {
     SETUP_PARSE_FIXTURE_AND_TEST_SYMBOLS("extrn_statement");
 }
 
-TEST_CASE("symbol_builder.cc: if/else statement")
+TEST_CASE("hoisting.cc: if/else statement")
 {
     SETUP_PARSE_FIXTURE_AND_TEST_SYMBOLS("if_else");
 }
 
-TEST_CASE("symbol_builder.cc: if statement with no else")
+TEST_CASE("hoisting.cc: if statement with no else")
 {
     SETUP_PARSE_FIXTURE_AND_TEST_SYMBOLS("if_no_else");
 }
 
-TEST_CASE("symbol_builder.cc: while statement")
+TEST_CASE("hoisting.cc: while statement")
 {
     SETUP_PARSE_FIXTURE_AND_TEST_SYMBOLS("while_statement");
 }
 
-TEST_CASE("symbol_builder.cc: switch/case statement")
+TEST_CASE("hoisting.cc: switch/case statement")
 {
     SETUP_PARSE_FIXTURE_AND_TEST_SYMBOLS("switch_case");
 }
 
-TEST_CASE("symbol_builder.cc: break statement")
+TEST_CASE("hoisting.cc: break statement")
 {
     SETUP_PARSE_FIXTURE_AND_TEST_SYMBOLS("break_statement");
 }
 
-TEST_CASE("symbol_builder.cc: goto and label statements")
+TEST_CASE("hoisting.cc: goto and label statements")
 {
     SETUP_PARSE_FIXTURE_AND_TEST_SYMBOLS("goto_label");
 }
 
-TEST_CASE("symbol_builder.cc: label statement with whitespace before ':'")
+TEST_CASE("hoisting.cc: label statement with whitespace before ':'")
 {
     SETUP_PARSE_FIXTURE_AND_TEST_SYMBOLS("label_with_space");
 }
 
-TEST_CASE("symbol_builder.cc: return statement with a value")
+TEST_CASE("hoisting.cc: return statement with a value")
 {
     SETUP_PARSE_FIXTURE_AND_TEST_SYMBOLS("return_value");
 }
 
-TEST_CASE("symbol_builder.cc: chained binary operators")
+TEST_CASE("hoisting.cc: chained binary operators")
 {
     SETUP_PARSE_FIXTURE_AND_TEST_SYMBOLS("right_assoc_chain");
 }
 
-TEST_CASE("symbol_builder.cc: mixed binary operators")
+TEST_CASE("hoisting.cc: mixed binary operators")
 {
     SETUP_PARSE_FIXTURE_AND_TEST_SYMBOLS("mixed_operators");
 }
 
-TEST_CASE("symbol_builder.cc: bare ternary expression")
+TEST_CASE("hoisting.cc: bare ternary expression")
 {
     SETUP_PARSE_FIXTURE_AND_TEST_SYMBOLS("ternary_bare");
 }
 
-TEST_CASE("symbol_builder.cc: ternary nested inside a relation_expression")
+TEST_CASE("hoisting.cc: ternary nested inside a relation_expression")
 {
     SETUP_PARSE_FIXTURE_AND_TEST_SYMBOLS("ternary_relation_condition");
 }
 
-TEST_CASE("symbol_builder.cc: nested (chained) ternary expressions")
+TEST_CASE("hoisting.cc: nested (chained) ternary expressions")
 {
     SETUP_PARSE_FIXTURE_AND_TEST_SYMBOLS("ternary_nested");
 }
 
-TEST_CASE("symbol_builder.cc: chained assignment expression")
+TEST_CASE("hoisting.cc: chained assignment expression")
 {
     SETUP_PARSE_FIXTURE_AND_TEST_SYMBOLS("chained_assignment");
 }
 
-TEST_CASE("symbol_builder.cc: unary, pre/post inc-dec, and address-of forms")
+TEST_CASE("hoisting.cc: unary, pre/post inc-dec, and address-of forms")
 {
     SETUP_PARSE_FIXTURE_AND_TEST_SYMBOLS("unary_forms");
 }
 
-TEST_CASE("symbol_builder.cc: indirect lvalue has low effective precedence")
+TEST_CASE("hoisting.cc: indirect lvalue has low effective precedence")
 {
     SETUP_PARSE_FIXTURE_AND_TEST_SYMBOLS("indirect_lvalue_precedence");
 }
 
-TEST_CASE(
-    "symbol_builder.cc: vector indexing refines an lvalue to vector_lvalue")
+TEST_CASE("hoisting.cc: vector indexing refines an lvalue to vector_lvalue")
 {
     SETUP_PARSE_FIXTURE_AND_TEST_SYMBOLS("vector_indexing");
 }
 
-TEST_CASE(
-    "symbol_builder.cc: function calls, including nested calls and no args")
+TEST_CASE("hoisting.cc: function calls, including nested calls and no args")
 {
     SETUP_PARSE_FIXTURE_AND_TEST_SYMBOLS("function_calls");
 }
 
-TEST_CASE("symbol_builder.cc: char literal of a single space keeps its quotes")
+TEST_CASE("hoisting.cc: char literal of a single space keeps its quotes")
 {
     SETUP_PARSE_FIXTURE_AND_TEST_SYMBOLS("char_literal_space");
 }
 
-TEST_CASE(
-    "symbol_builder.cc: char literal strips its quotes in the general case")
+TEST_CASE("hoisting.cc: char literal strips its quotes in the general case")
 {
     SETUP_PARSE_FIXTURE_AND_TEST_SYMBOLS("char_literal_normal");
 }
 
-TEST_CASE("symbol_builder.cc: integer, float, and double literals")
+TEST_CASE("hoisting.cc: integer, float, and double literals")
 {
     SETUP_PARSE_FIXTURE_AND_TEST_SYMBOLS("numeric_literals");
 }
 
-TEST_CASE("symbol_builder.cc: string literal")
+TEST_CASE("hoisting.cc: string literal")
 {
     SETUP_PARSE_FIXTURE_AND_TEST_SYMBOLS("string_literal");
 }
 
-TEST_CASE("symbol_builder.cc: consecutive expression statements share one "
+TEST_CASE("hoisting.cc: consecutive expression statements share one "
           "rvalue_statement")
 {
     SETUP_PARSE_FIXTURE_AND_TEST_SYMBOLS("multiple_expr_statements");
 }
 
-TEST_CASE("symbol_builder.cc: a bare ';' is an empty expression")
+TEST_CASE("hoisting.cc: a bare ';' is an empty expression")
 {
     SETUP_PARSE_FIXTURE_AND_TEST_SYMBOLS("bare_semicolon");
 }

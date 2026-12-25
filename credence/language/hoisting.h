@@ -13,7 +13,7 @@
 
 #pragma once
 
-#include <credence/util.h> // for AST_Node, CREDENCE_PRIVATE_UNLESS_TESTED
+#include <credence/util.h> // for AST_Node
 #include <easyjson.h>      // for JSON
 
 /****************************************************************************
@@ -27,7 +27,7 @@
  * a global union variable the label of its union.
  *
  * Not to be confused with the Symbol_Table template in symbol.h -
- * Symbol_Builder builds the program-wide "internal symbols" table handed to
+ * hoist_symbols builds the program-wide "internal symbols" table handed to
  * expression::transform and the IR, alongside the per-scope Symbol_Table
  * instances.
  *
@@ -37,47 +37,19 @@
 
 namespace credence::language {
 
-/**
- * @brief
- * Post-order AST_Node walk into the internal symbol table.
- *
- * See Symbol_Builder::build.
- */
-class Symbol_Builder
-{
-  public:
-    Symbol_Builder(Symbol_Builder const&) = delete;
-    Symbol_Builder& operator=(Symbol_Builder const&) = delete;
+util::AST_Node hoist_symbols(util::AST_Node const& program);
 
-  public:
-    static util::AST_Node build(util::AST_Node const& program)
-    {
-        Symbol_Builder builder{};
-        builder.visit(program);
-        return builder.table_;
-    }
-
-  private:
-    Symbol_Builder() = default;
-
-    // clang-format off
-
-  CREDENCE_PRIVATE_UNLESS_TESTED:
-    void visit(util::AST_Node const& node);
-
-    void visit_function_definition(util::AST_Node const& node);
-    void visit_vector_definition(util::AST_Node const& node);
-    void visit_union_definition(util::AST_Node const& node);
-    void visit_variable_declaration(util::AST_Node const& node);
-    void visit_union_declaration(util::AST_Node const& node);
-    void visit_label_statement(util::AST_Node const& node);
-    void visit_lvalue(util::AST_Node const& node);
-    void visit_indirect_lvalue(util::AST_Node const& node);
-    void visit_vector_lvalue(util::AST_Node const& node);
-
-  private:
-    // clang-format on
-    util::AST_Node table_;
-};
+void hoist_node(util::AST_Node& table, util::AST_Node const& node);
+void hoist_function_definition(util::AST_Node& table,
+    util::AST_Node const& node);
+void hoist_vector_definition(util::AST_Node& table, util::AST_Node const& node);
+void hoist_union_definition(util::AST_Node& table, util::AST_Node const& node);
+void hoist_variable_declaration(util::AST_Node& table,
+    util::AST_Node const& node);
+void hoist_union_declaration(util::AST_Node& table, util::AST_Node const& node);
+void hoist_label_statement(util::AST_Node& table, util::AST_Node const& node);
+void hoist_lvalue(util::AST_Node& table, util::AST_Node const& node);
+void hoist_indirect_lvalue(util::AST_Node& table, util::AST_Node const& node);
+void hoist_vector_lvalue(util::AST_Node& table, util::AST_Node const& node);
 
 } // namespace credence::language
