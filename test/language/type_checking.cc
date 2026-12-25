@@ -3,7 +3,7 @@
 #include <credence/error.h>                          // for Credence_Exception
 #include <credence/language/hir/analysis/analysis.h> // for analyze
 #include <credence/language/hir/type_checking/type_checking.h> // for is_compatible
-#include <credence/language/parser.h>                          // for Parser
+#include <credence/language/parser/parser.h>                   // for parse
 #include <credence/language/symbol_builder.h> // for Symbol_Builder
 #include <credence/util.h>                    // for AST_Node, contains
 #include <easyjson.h>                         // for JSON
@@ -21,7 +21,7 @@ struct Type_Checking_Fixture
     static inline std::string get_semantic_error(std::string const& source)
     {
         try {
-            auto ast = credence::language::Parser::parse(source);
+            auto ast = credence::language::parser::parse(source);
             auto symbols = credence::language::Symbol_Builder::build(ast);
             credence::language::hir::analysis::analyze(symbols, ast);
         } catch (credence::detail::Credence_Exception const& e) {

@@ -27,6 +27,36 @@
 #include <variant>                     // for monostate, get, variant
 #include <vector>                      // for vector
 
+/****************************************************************************
+ * Instruction Tuple Abstraction
+ *
+ * The intermediate representation (IR) is formalized as a linear four-tuple,
+ * named the Instruction Tuple Abstraction (ITA). The ITA comprises a collection
+ * of platform-independent instructions that approximate the structure and
+ * semantics of a target machine language.
+ *
+ * See ir/readme.md for details.
+ *
+ *  Example transformation:
+ *
+ *  main() {
+ *    auto x;
+ *    x = 5 + 10;
+ *  }
+ *
+ *  Becomes:
+ *
+ *  __main():
+ *   BeginFunc ;
+ *    LOCL x;
+ *    _t2 = (5:int:4) + (10:int:4);
+ *    x = _t2;
+ *  _L1:
+ *    LEAVE;
+ *   EndFunc ;
+ *
+ ****************************************************************************/
+
 namespace credence::ir {
 
 namespace m = matchit;

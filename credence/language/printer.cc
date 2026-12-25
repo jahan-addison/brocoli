@@ -29,6 +29,36 @@
 #include <variant>         // for visit, monostate
 #include <vector>          // for vector
 
+/****************************************************************************
+ * Tree Printer
+ *
+ * Prints the AST and the HIR as trees, one node per line, with each child
+ * under its parent. The HIR also prints on one line, in the form of the
+ * examples in hir.h.
+ *
+ *  Example:
+ *
+ *    main() {
+ *      auto x;
+ *      x = 5 + 3 * 2;
+ *    }
+ *
+ *  Becomes, as the HIR of the assignment:
+ *
+ *    symbol
+ *    ├── lvalue x
+ *    └── relation +
+ *        ├── literal 5:int:4
+ *        └── relation *
+ *            ├── literal 3:int:4
+ *            └── literal 2:int:4
+ *
+ *  And on one line:
+ *
+ *    Symbol(LValue(x), Relation(+, Literal(5:int:4), Relation(*, ...)))
+ *
+ ****************************************************************************/
+
 namespace credence::language {
 
 namespace {

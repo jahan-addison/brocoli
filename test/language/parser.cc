@@ -1,11 +1,11 @@
 #include <doctest/doctest.h> // for ResultBuilder, CHECK, TestCase
 
-#include <credence/error.h>           // for Credence_Exception
-#include <credence/language/parser.h> // for Parser
-#include <credence/util.h>            // for STRINGIFY, read_file_from_path
-#include <easyjson.h>                 // for JSON
-#include <filesystem>                 // for path
-#include <fmt/format.h>               // for format
+#include <credence/error.h>                  // for Credence_Exception
+#include <credence/language/parser/parser.h> // for parse
+#include <credence/util.h> // for STRINGIFY, read_file_from_path
+#include <easyjson.h>      // for JSON
+#include <filesystem>      // for path
+#include <fmt/format.h>    // for format
 
 namespace fs = std::filesystem;
 
@@ -28,7 +28,7 @@ inline std::filesystem::path get_root_path()
                                  .append(fmt::format("{}.json", name));       \
         auto source =                                                         \
             credence::util::read_file_from_path(source_path.string());        \
-        auto actual = credence::language::Parser::parse(source);              \
+        auto actual = credence::language::parser::parse(source);              \
         auto expected = easyjson::JSON::load_file(expected_path.string());    \
         CHECK(actual == expected);                                            \
     } while (0)
@@ -60,10 +60,10 @@ TEST_CASE("parser.cc: global variable declarations, with and without a value")
 
 TEST_CASE("parser.cc: a global variable has at most one value")
 {
-    using credence::language::Parser;
-    CHECK_NOTHROW(Parser::parse("nums[] 1, 2;"));
+    using credence::language::parser::parse;
+    CHECK_NOTHROW(parse("nums[] 1, 2;"));
     try {
-        Parser::parse("nums 1, 2;");
+        parse("nums 1, 2;");
         FAIL("expected a syntax error");
     } catch (credence::detail::Credence_Exception const& e) {
         CHECK(std::string_view{ e.what() }.find(
@@ -74,9 +74,9 @@ TEST_CASE("parser.cc: a global variable has at most one value")
 
 TEST_CASE("parser.cc: a global variable has an initial value")
 {
-    using credence::language::Parser;
+    using credence::language::parser::parse;
     try {
-        Parser::parse("unit;");
+        parse("unit;");
         FAIL("expected a syntax error");
     } catch (credence::detail::Credence_Exception const& e) {
         CHECK(std::string_view{ e.what() }.find(
@@ -86,9 +86,9 @@ TEST_CASE("parser.cc: a global variable has an initial value")
 
 TEST_CASE("parser.cc: a global is initialized with a constant")
 {
-    using credence::language::Parser;
+    using credence::language::parser::parse;
     try {
-        Parser::parse("counter 5; alias counter;");
+        parse("counter 5; alias counter;");
         FAIL("expected a syntax error");
     } catch (credence::detail::Credence_Exception const& e) {
         CHECK(std::string_view{ e.what() }.find(
@@ -99,9 +99,9 @@ TEST_CASE("parser.cc: a global is initialized with a constant")
 
 TEST_CASE("parser.cc: a vector size is an integer")
 {
-    using credence::language::Parser;
+    using credence::language::parser::parse;
     try {
-        Parser::parse("nums[n];");
+        parse("nums[n];");
         FAIL("expected a syntax error");
     } catch (credence::detail::Credence_Exception const& e) {
         CHECK(std::string_view{ e.what() }.find(
@@ -264,11 +264,11 @@ TEST_CASE("parser.cc: a bare ';' is an empty expression")
 
 TEST_CASE("parser.cc: identifiers are at most 16 characters")
 {
-    using credence::language::Parser;
+    using credence::language::parser::parse;
     CHECK_NOTHROW(
-        Parser::parse("sixteen_chars_ok() { } main() { sixteen_chars_ok(); }"));
+        parse("sixteen_chars_ok() { } main() { sixteen_chars_ok(); }"));
     try {
-        Parser::parse("main() { auto seventeen_chars_x; }");
+        parse("main() { auto seventeen_chars_x; }");
         FAIL("expected a syntax error");
     } catch (credence::detail::Credence_Exception const& e) {
         CHECK(std::string_view{ e.what() }.find(

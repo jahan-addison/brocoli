@@ -163,7 +163,7 @@ struct Context
 /**
  * @brief Largest vector size and constant vector offset
  */
-constexpr std::size_t k_max_vector_size{ 999 };
+constexpr std::size_t k_max_vector_size = 999;
 
 /**
  * @brief Check if a left-hand-side and right-hand-side type agree

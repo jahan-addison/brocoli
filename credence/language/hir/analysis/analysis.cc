@@ -17,6 +17,33 @@
 #include <credence/object/table.h> // for Object_Table
 #include <memory>                  // for make_shared
 
+/****************************************************************************
+ *  Analysis
+ *
+ *  Semantic analysis on the HIR. A pass over each definition and statement
+ *  of a program that transforms its expressions into the HIR and type checks
+ *  them in their stack frame. The result is the definitions of the object
+ *  table - vectors, functions, and parameters - that the IR binds to. A
+ *  global variable is a vector of one element.
+ *
+ *  Example:
+ *
+ *  main() {
+ *    extrn unit;
+ *    auto x, arr[3];
+ *    x = unit;
+ *  }
+ *
+ *  unit 10;
+ *
+ *  Becomes:
+ *
+ *    functions["main"] -> { parameters: {} }
+ *    vectors["arr"]    -> { size: 3, data: {} }
+ *    vectors["unit"]   -> { size: 1, data: {"0": (10:int:4)} }
+ *
+ ****************************************************************************/
+
 namespace credence::language::hir::analysis {
 
 /**

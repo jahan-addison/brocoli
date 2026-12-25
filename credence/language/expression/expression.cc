@@ -23,6 +23,30 @@
 #include <utility>                     // for make_pair
 #include <vector>                      // for vector
 
+/****************************************************************************
+ * Expressions
+ *
+ * Transforms the expression nodes of the AST into algebraic data types, a tree
+ * of the Data_Kind type in hir.h. Each literal gets its type and size, and each
+ * name is checked against its declaration. Statements are out of scope here,
+ * and since the Parser's tree is right-associative with no real precedence,
+ * Shunting_Yard (precedence.h) fixes the precedence of the tree next.
+ *
+ *   Brocoli source:  x = 5 + 3 * 2
+ *
+ *   ast node:  {"node": "assignment_expression",
+ *               "root": ["="],
+ *               "left": {"node": "lvalue", "root": "x"},
+ *               "right": {"node": "relation_expression",
+ *                         "root": ["+"], ...}}
+ *
+ *   HIR:  Symbol(LValue("x"),
+ *                Relation(B_ADD,
+ *                         Literal(5:int:4),
+ *                         Relation(B_MUL, ...)))
+ *
+ *****************************************************************************/
+
 namespace credence::language {
 
 /**

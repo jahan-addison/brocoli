@@ -4,7 +4,7 @@
 #include <credence/ir/ita.h>       // for ITA_Context, make_ita_instructions
 #include <credence/ir/statement/statement.h> // for build_from_block_statement
 #include <credence/language/literal.h> // for Value_Type, TYPE_LITERAL, Byte, NULL_L...
-#include <credence/language/parser.h>         // for Parser
+#include <credence/language/parser/parser.h>  // for parse
 #include <credence/language/symbol_builder.h> // for Symbol_Builder
 #include <credence/symbol.h>                  // for Symbol_Table
 #include <credence/util.h>                    // for AST_Node
@@ -1102,7 +1102,7 @@ x = _t3;
  */
 inline std::string emit_ir_from_source(std::string const& source)
 {
-    auto ast = credence::language::Parser::parse(source);
+    auto ast = credence::language::parser::parse(source);
     auto symbols = credence::language::Symbol_Builder::build(ast);
     std::ostringstream os;
     credence::ir::emit(os, symbols, ast);
@@ -1249,7 +1249,7 @@ _L1:
 TEST_CASE_FIXTURE(ITA_Fixture, "ir/ita.cc: build_from_union_definition")
 {
     using namespace credence;
-    auto ast = language::Parser::parse(
+    auto ast = language::parser::parse(
         R"b(union value_t { integer 0, text "", pair (0, 0) };)b");
     auto symbols = language::Symbol_Builder::build(ast);
     auto ita = ITA_hoisted(symbols);
@@ -1269,7 +1269,7 @@ TEST_CASE_FIXTURE(ITA_Fixture, "ir/ita.cc: build_from_union_definition")
 TEST_CASE_FIXTURE(ITA_Fixture, "ir/ita.cc: build_from_union_statement")
 {
     using namespace credence;
-    auto ast = language::Parser::parse(
+    auto ast = language::parser::parse(
         "union value_t { integer 0 };\nmain() { union value_t v, w; }");
     auto statement = ast["left"][1]["right"]["left"][0];
     credence::ir::Instructions instructions{};

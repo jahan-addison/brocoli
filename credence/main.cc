@@ -16,7 +16,7 @@
 #include <credence/ir/temporary/temporary.h>         // for queue_dump_stream
 #include <credence/language/expression/expression.h> // for hir_dump_stream
 #include <credence/language/hir/analysis/analysis.h> // for analyze
-#include <credence/language/parser.h>                // for Parser
+#include <credence/language/parser/parser.h>         // for parse
 #include <credence/language/printer.h>               // for print_ast
 #include <credence/language/symbol_builder.h>        // for Symbol_Builder
 #include <credence/target/arm64/generator.h>         // for emit
@@ -116,8 +116,7 @@ int main(int argc, const char* argv[])
         m::match(type)(
             m::pattern | "parser" =
                 [&] {
-                    auto parser = credence::language::Parser{ source };
-                    ast["root"] = parser.parse_program();
+                    ast["root"] = credence::language::parser::parse(source);
                     symbols =
                         credence::language::Symbol_Builder::build(ast["root"]);
                 },

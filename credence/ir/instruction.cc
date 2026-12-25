@@ -24,6 +24,26 @@
 #include <tuple>            // for get
 #include <utility>          // for pair
 
+/****************************************************************************
+ * ITA Instructions
+ *
+ * The instruction set of the ITA, as quadruples of an instruction and up to
+ * three operands. Temporaries and labels are named from a counter, and the
+ * IR visitor, which the frame visitor and each backend implement, has a hook
+ * for each instruction.
+ *
+ *  Example:
+ *
+ *    make_quadruple(Instruction::MOV, "x", "(5:int:4)")
+ *    make_temporary(&temporary, "x + y")
+ *
+ *  Becomes:
+ *
+ *    x = (5:int:4);
+ *    _t1 = x + y;
+ *
+ ****************************************************************************/
+
 namespace credence {
 
 namespace ir {

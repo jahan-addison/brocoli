@@ -22,6 +22,34 @@
 #include <string>           // for basic_string, string
 #include <tuple>            // for get
 
+/****************************************************************************
+ * Frame Visitor
+ *
+ * The IR visitor that records each function's frame in the object table, and
+ * inserts each assignment with its handler.
+ *
+ *  Example:
+ *
+ *    __add(x,y):
+ *     BeginFunc ;
+ *      _t2 = x + y;
+ *      RET _t2;
+ *    _L1:
+ *      LEAVE;
+ *     EndFunc ;
+ *
+ *  Becomes:
+ *
+ *    from_label_ita        // __add(x,y):
+ *    from_func_start_ita   // functions["add"]
+ *    from_mov_ita          // _t2 = x + y, by its assignment handler
+ *    from_return_ita       // ret: (_t2, x + y)
+ *    from_label_ita        // labels: {_L1}
+ *    from_leave_ita
+ *    from_func_end_ita
+ *
+ ****************************************************************************/
+
 namespace credence::ir {
 
 /**

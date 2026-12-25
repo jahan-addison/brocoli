@@ -1,6 +1,6 @@
 #include <doctest/doctest.h> // for ResultBuilder, CHECK, TestCase
 
-#include <credence/language/parser.h>         // for Parser
+#include <credence/language/parser/parser.h>  // for parse
 #include <credence/language/symbol_builder.h> // for Symbol_Builder
 
 #include <credence/util.h> // for STRINGIFY, read_file_from_path
@@ -29,7 +29,7 @@ inline std::filesystem::path get_root_path()
                                  .append(fmt::format("{}.json", name));       \
         auto source =                                                         \
             credence::util::read_file_from_path(source_path.string());        \
-        auto ast = credence::language::Parser::parse(source);                 \
+        auto ast = credence::language::parser::parse(source);                 \
         auto actual = credence::language::Symbol_Builder::build(ast);         \
         auto expected = easyjson::JSON::load_file(expected_path.string());    \
         CHECK(actual == expected);                                            \

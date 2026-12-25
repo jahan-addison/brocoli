@@ -6,7 +6,7 @@
 #include <credence/ir/ita.h>     // for Instruction, Quadruple, emit_to, emit
 #include <credence/ir/visitor.h> // for Frame_Visitor
 #include <credence/language/hir/analysis/analysis.h> // for analyze
-#include <credence/language/parser.h>                // for Parser
+#include <credence/language/parser/parser.h>         // for parse
 #include <credence/language/symbol_builder.h>        // for Symbol_Builder
 #include <credence/map.h>                            // for Ordered_Map
 #include <credence/object/table.h> // for Object, Function, Vector
@@ -574,7 +574,7 @@ TEST_CASE_FIXTURE(Frame_Fixture, "insert_union_tag")
 {
     using credence::object::Vector;
     using credence::type::Typed_RValue;
-    auto ast = credence::language::Parser::parse(R"b(
+    auto ast = credence::language::parser::parse(R"b(
 union data_t { ab "", cd 0, list (0, "") };
 union data_t g;
 arr[3] 1, 2, 3;

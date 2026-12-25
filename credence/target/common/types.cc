@@ -13,6 +13,25 @@
 
 #include "types.h"
 
+/****************************************************************************
+ * Common Types
+ *
+ * The templates and concepts of a target's instructions and storage. A
+ * target instantiates them with its mnemonic and register enumerations.
+ *
+ *  Example:
+ *
+ *    using Instruction = Instruction_T<Mnemonic, Register>;
+ *    using Storage = Storage_T<Register>;
+ *
+ *  Becomes, on arm64:
+ *
+ *    std::variant<Label,
+ *        std::tuple<Mnemonic, Storage, Storage>,            // mov w8, w9
+ *        std::tuple<Mnemonic, Storage, Storage, Storage>>   // add w8, w8, w7
+ *
+ ****************************************************************************/
+
 namespace credence::target::common::detail {
 
 struct base_stack_pointer::impl

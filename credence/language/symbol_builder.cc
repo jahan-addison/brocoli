@@ -16,6 +16,25 @@
 #include <easyjson.h> // for JSON
 #include <matchit.h>  // for match, pattern
 
+/****************************************************************************
+ *
+ * Brocoli language Symbol Table
+ *
+ * Builds the flat "name -> {type, size?, void?}" symbol map that augur's
+ * transformer.py used to build as a side effect of its AST transform, by
+ * walking the finished AST_Node tree the parser produces instead. Each union
+ * definition, global variable, and global union variable has an entry, and
+ * a global union variable the label of its union.
+ *
+ * Not to be confused with the Symbol_Table template in symbol.h -
+ * Symbol_Builder builds the program-wide "internal symbols" table handed to
+ * expression::transform and the IR, alongside the per-scope Symbol_Table
+ * instances.
+ *
+ * https://github.com/jahan-addison/augur/blob/master/augur/transformer.py
+ *
+ *****************************************************************************/
+
 namespace credence::language {
 
 namespace m = matchit;
@@ -181,7 +200,7 @@ void Symbol_Builder::visit_indirect_lvalue(util::AST_Node const& node)
 /**
  * @brief Resolve a vector base name's entry to vector_lvalue and its size
  *
- * Parser::parse_lvalue collapses a vector's base identifier into a plain
+ * parser::parse_lvalue collapses a vector's base identifier into a plain
  * string, so unlike indirect_lvalue there is no separate lvalue node left
  * in the tree to have already seeded this entry.
  */
