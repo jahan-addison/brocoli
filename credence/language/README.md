@@ -54,8 +54,7 @@ An identifier is at most 16 characters. A longer identifier is one token, and th
 
 ## Parser
 
-[`parser/parser.h`](/credence/language/parser/parser.h)'s `Token_Stream` holds the tokens and the parse position, and a parse function for each rule reads from it, in `definition.cc`, `statement.cc`, and `expression.cc`. A definition calls a statement, and a statement calls an expression, never the other way round.
-
+[`parser/parser.h`](/credence/language/parser/parser.h)'s `Token_Stream` holds the tokens and the parse position, and a parse function for each rule reads from it, in `definition.cc`, `statement.cc`, and `expression.cc`. A definition calls a statement, and a statement calls an expression.
 The original `grammar.lark` is a flat LALR(1) grammar with no real operator precedence at the parse-tree level. Lark's default parser resolves every `rvalue OP rvalue` the same way no matter which operator is involved, so the resulting tree is always right-associative:
 
 ```C
@@ -72,7 +71,7 @@ parses as `a * (b + c)`, not `(a * b) + c` - the `*` ends up as the *outer* node
 
 ### The ternary
 
-A ternary immediately following a binary operator binds *tighter* than that operator, nesting inside its right operand instead of wrapping it.
+A ternary immediately following a binary operator binds *tighter* than the operator, nesting inside its right operand instead of wrapping it.
 
 ```C
 main() {
@@ -222,7 +221,7 @@ An `is` expression is a `Relation` of `R_IS`. Its right-hand-side is the `LValue
 
 ## Expressions
 
-[`expression/expression.h`](/credence/language/expression/expression.h)'s `expression::transform` turns an expression `AST_Node` built by the parser into the HIR, a tree of algebraic data types - the second pass over that expression, after the parser's tree pass. It checks symbol and value category correctness against storage devices, such as that all lvalues were declared with `auto` or `extrn`.
+[`expression/expression.h`](/credence/language/expression/expression.h)'s `expression::transform` turns an expression `AST_Node` built by the parser into the HIR, a tree of algebraic data types - the second pass over the expression, after the parser's tree pass. It checks symbol and value category correctness against storage devices, such as that all lvalues were declared with `auto` or `extrn`.
 
 ## Shunting Yard
 

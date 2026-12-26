@@ -267,6 +267,23 @@ class Ordered_Map
             });
     }
 
+    /**
+     * @brief Check if a position from search_position holds the key
+     *
+     * Note: search_position gives the first position whose key is not less
+     * than the searched key: the searched key's position, or for a
+     * missing key, the next greater key or the end of the index. The found
+     * key is never less than the searched key, so the found key and the
+     * searched key are equal when the searched key is not less than the found
+     * key either, and equality needs only the comparator, as in std::map.
+     *
+     *  Examples:
+     *
+     *    // keys "a" and "c"
+     *    is_match(search_position("a"), "a");   // true
+     *    is_match(search_position("b"), "b");   // false, the position of "c"
+     *    is_match(search_position("d"), "d");   // false, the end of the index
+     */
     template<typename K>
     constexpr bool is_match(typename Index::const_iterator position,
         K const& key) const
