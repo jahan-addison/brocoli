@@ -39,17 +39,4 @@ namespace credence::language {
 
 util::AST_Node hoist_symbols(util::AST_Node const& program);
 
-void hoist_node(util::AST_Node& table, util::AST_Node const& node);
-void hoist_function_definition(util::AST_Node& table,
-    util::AST_Node const& node);
-void hoist_vector_definition(util::AST_Node& table, util::AST_Node const& node);
-void hoist_union_definition(util::AST_Node& table, util::AST_Node const& node);
-void hoist_variable_declaration(util::AST_Node& table,
-    util::AST_Node const& node);
-void hoist_union_declaration(util::AST_Node& table, util::AST_Node const& node);
-void hoist_label_statement(util::AST_Node& table, util::AST_Node const& node);
-void hoist_lvalue(util::AST_Node& table, util::AST_Node const& node);
-void hoist_indirect_lvalue(util::AST_Node& table, util::AST_Node const& node);
-void hoist_vector_lvalue(util::AST_Node& table, util::AST_Node const& node);
-
 } // namespace credence::language

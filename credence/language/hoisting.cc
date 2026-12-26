@@ -39,65 +39,7 @@ namespace credence::language {
 
 namespace m = matchit;
 
-/**
- * @brief Hoist the symbols of a program into a table
- */
-util::AST_Node hoist_symbols(util::AST_Node const& program)
-{
-    util::AST_Node table{};
-    hoist_node(table, program);
-    return table;
-}
-
-/**
- * @brief Recurse into "left"/"right" before dispatching on the node type
- *
- * Children are visited before their parent acts on them, matching the
- * bottom-up order augur's Lark transform.
- */
-void hoist_node(util::AST_Node& table, util::AST_Node const& node)
-{
-    m::match(node.JSON_type())(
-        m::pattern | util::AST_Node::Class::Array =
-            [&] {
-                for (auto& child : node.array_range())
-                    hoist_node(table, child);
-            },
-        m::pattern | util::AST_Node::Class::Object =
-            [&] {
-                if (node.has_key("left"))
-                    hoist_node(table, node["left"]);
-                if (node.has_key("right"))
-                    hoist_node(table, node["right"]);
-
-                m::match(node["node"].to_string())(
-                    m::pattern | "function_definition" =
-                        [&] { hoist_function_definition(table, node); },
-                    m::pattern | "vector_definition" =
-                        [&] { hoist_vector_definition(table, node); },
-                    m::pattern | "union_definition" =
-                        [&] { hoist_union_definition(table, node); },
-                    m::pattern | "declaration" =
-                        [&] {
-                            if (node["root"].to_string() == "variable")
-                                hoist_variable_declaration(table, node);
-                            if (node["root"].to_string() == "union")
-                                hoist_union_declaration(table, node);
-                        },
-                    m::pattern | "lvalue" = [&] { hoist_lvalue(table, node); },
-                    m::pattern | "indirect_lvalue" =
-                        [&] { hoist_indirect_lvalue(table, node); },
-                    m::pattern | "vector_lvalue" =
-                        [&] { hoist_vector_lvalue(table, node); },
-                    m::pattern | "statement" =
-                        [&] {
-                            if (node["root"].to_string() == "label")
-                                hoist_label_statement(table, node);
-                        },
-                    m::pattern | m::_ = [&] {});
-            },
-        m::pattern | m::_ = [&] {});
-}
+namespace {
 
 /**
  * @brief Create a function_definition entry and whether it returns a value
@@ -230,6 +172,68 @@ void hoist_vector_lvalue(util::AST_Node& table, util::AST_Node const& node)
     if (index.JSON_type() == util::AST_Node::Class::Integral &&
         !entry.has_key("size"))
         entry["size"] = index.to_int();
+}
+
+/**
+ * @brief Recurse into "left"/"right" before dispatching on the node type
+ *
+ * Children are visited before their parent acts on them, matching the
+ * bottom-up order augur's Lark transform.
+ */
+void hoist_node(util::AST_Node& table, util::AST_Node const& node)
+{
+    m::match(node.JSON_type())(
+        m::pattern | util::AST_Node::Class::Array =
+            [&] {
+                for (auto& child : node.array_range())
+                    hoist_node(table, child);
+            },
+        m::pattern | util::AST_Node::Class::Object =
+            [&] {
+                if (node.has_key("left"))
+                    hoist_node(table, node["left"]);
+                if (node.has_key("right"))
+                    hoist_node(table, node["right"]);
+
+                m::match(node["node"].to_string())(
+                    m::pattern | "function_definition" =
+                        [&] { hoist_function_definition(table, node); },
+                    m::pattern | "vector_definition" =
+                        [&] { hoist_vector_definition(table, node); },
+                    m::pattern | "union_definition" =
+                        [&] { hoist_union_definition(table, node); },
+                    m::pattern | "declaration" =
+                        [&] {
+                            if (node["root"].to_string() == "variable")
+                                hoist_variable_declaration(table, node);
+                            if (node["root"].to_string() == "union")
+                                hoist_union_declaration(table, node);
+                        },
+                    m::pattern | "lvalue" = [&] { hoist_lvalue(table, node); },
+                    m::pattern | "indirect_lvalue" =
+                        [&] { hoist_indirect_lvalue(table, node); },
+                    m::pattern | "vector_lvalue" =
+                        [&] { hoist_vector_lvalue(table, node); },
+                    m::pattern | "statement" =
+                        [&] {
+                            if (node["root"].to_string() == "label")
+                                hoist_label_statement(table, node);
+                        },
+                    m::pattern | m::_ = [&] {});
+            },
+        m::pattern | m::_ = [&] {});
+}
+
+} // namespace
+
+/**
+ * @brief Hoist the symbols of a program into a table
+ */
+util::AST_Node hoist_symbols(util::AST_Node const& program)
+{
+    util::AST_Node table{};
+    hoist_node(table, program);
+    return table;
 }
 
 } // namespace credence::language
