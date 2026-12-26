@@ -110,7 +110,7 @@ class Ordered_Map
              std::constructible_from<Value, V&&>
     constexpr void insert(K&& key, V&& value)
     {
-        auto position = lower_bound(key);
+        auto position = search_position(key);
         if (is_match(position, key)) {
             entries_[*position].second = std::forward<V>(value);
             return;
@@ -126,7 +126,7 @@ class Ordered_Map
     requires std::constructible_from<Key, K&&>
     constexpr Value& operator[](K&& key)
     {
-        auto position = lower_bound(key);
+        auto position = search_position(key);
         if (is_match(position, key))
             return entries_[*position].second;
         return emplace_at(position, std::forward<K>(key), Value{}).second;
@@ -155,21 +155,21 @@ class Ordered_Map
     template<Comparable_Key<Key, Compare> K = Key>
     [[nodiscard]] constexpr iterator find(K const& key)
     {
-        auto position = lower_bound(key);
+        auto position = search_position(key);
         return is_match(position, key) ? entry_at(*position) : entries_.end();
     }
 
     template<Comparable_Key<Key, Compare> K = Key>
     [[nodiscard]] constexpr const_iterator find(K const& key) const
     {
-        auto position = lower_bound(key);
+        auto position = search_position(key);
         return is_match(position, key) ? entry_at(*position) : entries_.end();
     }
 
     template<Comparable_Key<Key, Compare> K = Key>
     [[nodiscard]] constexpr bool contains(K const& key) const
     {
-        return is_match(lower_bound(key), key);
+        return is_match(search_position(key), key);
     }
 
   public:
@@ -253,10 +253,11 @@ class Ordered_Map
 
   private:
     /**
-     * @brief Get the first index position whose key is not less than key
+     * @brief Get the position of a key in the index, or where the key would
+     * be inserted
      */
     template<typename K>
-    constexpr typename Index::const_iterator lower_bound(K const& key) const
+    constexpr typename Index::const_iterator search_position(K const& key) const
     {
         return std::lower_bound(index_.begin(),
             index_.end(),
@@ -277,7 +278,7 @@ class Ordered_Map
     template<typename K>
     constexpr std::size_t index_of(K const& key) const
     {
-        auto position = lower_bound(key);
+        auto position = search_position(key);
         if (!is_match(position, key))
             throw std::out_of_range("Ordered_Map::at: the key does not exist");
         return *position;
