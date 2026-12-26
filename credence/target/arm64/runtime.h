@@ -74,9 +74,7 @@ namespace credence::target::arm64::runtime {
 
 using Instructions = arm64::assembly::Instructions;
 
-using library_t = common::runtime::library_t;
 using address_t = common::runtime::address_t<assembly::Register>;
-using library_list_t = common::runtime::library_list_t;
 using library_register_t = memory::registers::general_purpose;
 using library_arguments_t =
     common::runtime::library_arguments_t<assembly::Register>;
@@ -114,8 +112,6 @@ struct Library_Call_Inserter : public ARM64_Library_Call_Inserter
     void make_library_call(Instructions& instructions,
         std::string_view syscall_function,
         library_arguments_t const& arguments) override;
-
-    bool is_address_device_pointer_to_buffer(address_t& address) override;
 
     void insert_argument_instructions_standard_library_function(
         Register storage,

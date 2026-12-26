@@ -15,17 +15,13 @@
 
 #include "stack_frame.h"    // for Locals
 #include "types.h"          // for Enum_T, Label, Stack_Pointer, Storage_T
-#include <array>            // for array
-#include <credence/error.h> // for compile_error_impl, throw_compiletim...
+#include <credence/error.h> // for compile_error_impl
 #include <credence/object/table.h> // for Object_Table
-#include <credence/util.h>         // for AST_Node, range_contains, PURE
-#include <cstddef>                 // for size_t
+#include <credence/util.h>         // for AST_Node, PURE
 #include <cstdint>                 // for uint8_t
 #include <deque>                   // for deque
 #include <easyjson.h>              // for object
 #include <fmt/format.h>            // for format
-#include <initializer_list>        // for initializer_list
-#include <map>                     // for map
 #include <source_location>         // for source_location
 #include <string>                  // for basic_string, string, char_traits
 #include <string_view>             // for basic_string_view, string_view
@@ -35,9 +31,9 @@
 /****************************************************************************
  * Standard Library
  *
- * The standard library functions and syscalls a program may call, and the
- * checks of their arguments. The functions do not depend on libc, and the
- * object file is in <root>/stdlib/<platform>/<os>/stdlib.o.
+ * The standard library functions and syscalls a program may call, where
+ * the functions do not depend on libc, and the object file is in
+ * <root>/stdlib/<platform>/<os>/stdlib.o.
  *
  *  * printf - a format string and up to 8 arguments,
  *    "int=%d, float=%f, double=%g, string=%s, bool=%b, char=%c"
@@ -72,28 +68,8 @@ enum class OS_Type : std::uint8_t;
 
 namespace credence::target::common::runtime {
 
-using library_t = std::array<std::size_t, 1>;
-using library_list_t = std::map<std::string_view, library_t>;
-
-/**
- * @brief Standard library functions and their register argument count
- *
- * The `print` count includes its buffer length, added at compile time, and a
- * variadic function's count is its maximum
- */
-inline const library_list_t library_list = {
-    { "printf",  { 10 } },
-    { "print",   { 2 }  },
-    { "putchar", { 1 }  },
-    { "getchar", { 0 }  }
-};
-
-constexpr auto variadic_library_list = { "printf" };
-
-using library_t = std::array<std::size_t, 1>;
 template<Enum_T R>
 using address_t = Storage_T<R>;
-using library_list_t = std::map<std::string_view, library_t>;
 template<Enum_T R>
 using library_arguments_t = std::deque<address_t<R>>;
 
@@ -148,14 +124,6 @@ bool is_returning_library_function(Label const& label,
 std::vector<std::string> get_library_symbols();
 
 /**
- * @brief Check if a label is available as a variadic library function
- */
-constexpr bool is_variadic_library_function(std::string_view const& label)
-{
-    return util::range_contains(label, variadic_library_list);
-}
-
-/**
  * @brief Translate a call to a standard library function
  *
  * Each target loads the arguments into its calling convention's registers, and
@@ -169,43 +137,6 @@ struct Library_Call_Inserter
     virtual void make_library_call(Instructions& instructions,
         std::string_view syscall_function,
         library_arguments_t<Registers> const& arguments) PURE;
-
-    virtual bool is_address_device_pointer_to_buffer(
-        address_t<Registers>& address) PURE;
-
-    /**
-     * @brief Check a library function call's argument count
-     *
-     * A variadic function takes at most its count, and any other function
-     * takes exactly its count
-     */
-    void library_call_argument_check(std::string_view library_function,
-        library_arguments_t<Registers> const& arguments,
-        std::size_t arg_size)
-    {
-
-        if (is_variadic_library_function(library_function)) {
-            if (arguments.size() > arg_size)
-                throw_compiletime_error(
-                    fmt::format("too many arguments '{}' passed to variadic, "
-                                "expected at most '{}' arguments",
-                        arguments.size(),
-                        arg_size),
-                    library_function,
-                    std::source_location::current(),
-                    "function invocation");
-        } else {
-            if (arguments.size() != arg_size)
-                throw_compiletime_error(
-                    fmt::format("invalid argument size '{}' passed to "
-                                "function, expected '{}' arguments",
-                        arguments.size(),
-                        arg_size),
-                    library_function,
-                    std::source_location::current(),
-                    "function invocation");
-        }
-    }
 };
 
 std::pair<bool, bool> argc_argv_kernel_runtime_access(

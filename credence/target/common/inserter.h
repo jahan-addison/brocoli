@@ -169,10 +169,7 @@ struct Invocation_Inserter
         Instructions& instructions) PURE;
     virtual void insert_from_syscall_function(std::string_view routine,
         Instructions& instructions) PURE;
-    virtual void insert_type_check_stdlib_print_arguments(
-        common::memory::Locals const& argument_stack,
-        arguments_t& operands) PURE;
-    virtual void insert_type_check_stdlib_printf_arguments(
+    virtual void insert_stdlib_print_length(
         common::memory::Locals const& argument_stack,
         arguments_t& operands) PURE;
 

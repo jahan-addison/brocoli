@@ -5,6 +5,7 @@
 #include <credence/language/hir/type_checking/type_checking.h> // for is_compatible
 #include <credence/language/hoisting.h>      // for hoist_symbols
 #include <credence/language/parser/parser.h> // for parse
+#include <credence/library.h>                // for k_library_functions
 #include <credence/util.h>                   // for AST_Node, contains
 #include <easyjson.h>                        // for JSON
 #include <string>                            // for basic_string, string
@@ -23,6 +24,10 @@ struct Type_Checking_Fixture
         try {
             auto ast = credence::language::parser::parse(source);
             auto symbols = credence::language::hoist_symbols(ast);
+            // the standard library functions, as main.cc adds them
+            for (auto const& function : credence::k_library_functions)
+                symbols[std::string{ function.name }]["type"] =
+                    "function_definition";
             credence::language::hir::analysis::analyze(symbols, ast);
         } catch (credence::detail::Credence_Exception const& e) {
             return e.what();
@@ -664,4 +669,43 @@ show(*s) {
 }
 )b",
         "invalid argument 'x', parameter 's' of 'show' is a pointer"));
+}
+
+TEST_CASE_FIXTURE(Type_Checking_Fixture,
+    "type_check_library_function_expression")
+{
+    CHECK(is_valid(R"b(
+main() {
+  auto x, *s, v[2];
+  x = 5;
+  s = "%d\n";
+  v[0] = "a";
+  v[1] = "b";
+  print("hello");
+  print(s);
+  print(&x);
+  print(v[1]);
+  printf(s, x);
+  printf("%d %d\n", x, x);
+  putchar('a');
+  getchar();
+}
+)b"));
+    // a user-defined function of the same name is not checked
+    CHECK(is_valid("main() { print(5, 6); } print(a, b) { return(a); }"));
+    CHECK(has_semantic_error("main() { print(\"a\", \"b\"); }",
+        "invalid argument count '2' of 'print', expected '1'"));
+    CHECK(has_semantic_error("main() { getchar(1); }",
+        "invalid argument count '1' of 'getchar', expected '0'"));
+    CHECK(has_semantic_error("main() { printf(); }",
+        "invalid argument count '0' of 'printf', expected 1 to '10'"));
+    CHECK(has_semantic_error(
+        "main() { printf(\"%d\", 1, 2, 3, 4, 5, 6, 7, 8, 9, 10); }",
+        "invalid argument count '11' of 'printf', expected 1 to '10'"));
+    CHECK(has_semantic_error("main() { print(5); }",
+        "invalid argument '5' of 'print', not a string or an address"));
+    CHECK(has_semantic_error("main() { auto *p, x; x = 5; p = &x; print(p); }",
+        "invalid argument 'p' of 'print', not a string or an address"));
+    CHECK(has_semantic_error("main() { auto x; x = 5; printf(x); }",
+        "invalid format string 'x' of 'printf'"));
 }

@@ -13,7 +13,7 @@
 
 #include "accessor.h"
 #include "types.h"                              // for RValue, Table_Pointer
-#include <credence/error.h>                     // for credence_assert, thr...
+#include <credence/error.h>                     // for credence_assert
 #include <credence/ir/ita.h>                    // for Instruction
 #include <credence/language/literal.h>          // for is_integer_string
 #include <credence/object/table.h>              // for Object, Function
@@ -22,7 +22,6 @@
 #include <credence/types.h>                     // for get_size_from_rvalue...
 #include <credence/util.h>                      // for is_numeric
 #include <easyjson.h>                           // for JSON
-#include <fmt/format.h>                         // for format
 #include <map>                                  // for map
 #include <matchit.h>                            // for Or, match, or_, pattern
 #include <string>                               // for basic_string, char_t...
@@ -552,32 +551,12 @@ auto Vector_Accessor<Entry>::get_offset_from_hoisted_symbols(
     auto& frame = stack_frame_.get_stack_frame();
     auto index = table_->get_rvalue_at_lvalue_object_storage(offset, frame);
     auto key = type::get_value_from_typed_rvalue(index);
-    if (!table_->get_vector(vector, stack_frame_.get_stack_frame())
-            .data.contains(key))
-        throw_compiletime_error(
-            fmt::format(
-                "Invalid out-of-range index '{}' on vector lvalue", key),
-            vector);
+    credence_assert(table_->get_vector(vector, stack_frame_.get_stack_frame())
+            .data.contains(key));
     return std::make_pair(offsets_.at(vector).at(key),
         get_size_from_vector_offset(
             table_->get_vector(vector, stack_frame_.get_stack_frame())
                 .data.at(key)));
-}
-
-/**
- * @brief Type check a vector element's index
- *
- * The index must be an integer literal or a symbol of the program
- */
-template<typename Entry>
-void Vector_Accessor<Entry>::type_check_invalid_vector_symbol(
-    LValue const& vector,
-    RValue const& offset)
-{
-    if (!table_->hoisted_symbols().has_key(offset) and
-        not language::literal::is_integer_string(offset))
-        throw_compiletime_error(
-            fmt::format("Invalid index '{}' on vector lvalue", offset), vector);
 }
 
 /**
@@ -588,12 +567,8 @@ auto Vector_Accessor<Entry>::get_offset_from_integer_rvalue(
     LValue const& vector,
     RValue const& offset) -> Entry_Pair
 {
-    if (!table_->get_vector(vector, stack_frame_.get_stack_frame())
-            .data.contains(offset))
-        throw_compiletime_error(
-            fmt::format(
-                "Invalid out-of-range index '{}' on vector lvalue", offset),
-            vector);
+    credence_assert(table_->get_vector(vector, stack_frame_.get_stack_frame())
+            .data.contains(offset));
     return std::make_pair(offsets_.at(vector).at(offset),
         get_size_from_vector_offset(
             table_->get_vector(vector, stack_frame_.get_stack_frame())
@@ -631,7 +606,8 @@ auto Vector_Accessor<Entry>::get_offset_address(LValue const& lvalue,
 {
     auto vector = type::from_lvalue_offset(lvalue);
 
-    type_check_invalid_vector_symbol(vector, offset);
+    credence_assert(table_->hoisted_symbols().has_key(offset) or
+                    language::literal::is_integer_string(offset));
 
     if (!is_vector_offset(lvalue))
         return get_offset_from_trivial_vector(vector);

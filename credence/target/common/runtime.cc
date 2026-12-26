@@ -13,17 +13,19 @@
 
 #include "runtime.h"
 
-#include "assembly.h"       // for get_os_type, Arch_Type
-#include "easyjson.h"       // for JSON, object
-#include "stack_frame.h"    // for Stack_Frame
-#include "syscall.h"        // for get_platform_syscall_symbols
-#include "types.h"          // for Label
-#include <algorithm>        // for __find, find
-#include <array>            // for array
-#include <credence/error.h> // for assert_equal_impl, credence_assert_e...
+#include "assembly.h"         // for get_os_type, Arch_Type
+#include "easyjson.h"         // for JSON, object
+#include "stack_frame.h"      // for Stack_Frame
+#include "syscall.h"          // for get_platform_syscall_symbols
+#include "types.h"            // for Label
+#include <algorithm>          // for find, transform
+#include <array>              // for array
+#include <credence/error.h>   // for assert_equal_impl, credence_assert_e...
+#include <credence/library.h> // for k_library_functions
 #include <credence/object/table.h> // for Function
 #include <credence/types.h>        // for Label
 #include <credence/util.h>         // for AST_Node, AST
+#include <iterator>                // for back_inserter
 #include <source_location>         // for source_location
 #include <string>                  // for basic_string, string, operator==
 #include <string_view>             // for basic_string_view
@@ -152,11 +154,12 @@ bool is_returning_library_function(Label const& label,
 std::vector<std::string> get_library_symbols()
 {
     std::vector<std::string> symbols{};
-    // cppcheck-suppress[useStlAlgorithm,knownEmptyContainer]
-    for (auto const& libf : runtime::library_list) {
-        // cppcheck-suppress[useStlAlgorithm,knownEmptyContainer]
-        symbols.emplace_back(libf.first);
-    }
+    symbols.reserve(k_library_functions.size());
+    std::ranges::transform(k_library_functions,
+        std::back_inserter(symbols),
+        [](Library_Function const& function) {
+            return std::string{ function.name };
+        });
     return symbols;
 }
 

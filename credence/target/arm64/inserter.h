@@ -200,10 +200,7 @@ struct Invocation_Inserter : public ARM64_Invocation_Inserter
         Instructions& instructions) override;
     void insert_from_syscall_function(std::string_view routine,
         Instructions& instructions) override;
-    void insert_type_check_stdlib_print_arguments(
-        common::memory::Locals const& argument_stack,
-        ARM64_Invocation_Inserter::arguments_t& operands) override;
-    void insert_type_check_stdlib_printf_arguments(
+    void insert_stdlib_print_length(
         common::memory::Locals const& argument_stack,
         ARM64_Invocation_Inserter::arguments_t& operands) override;
 

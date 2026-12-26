@@ -17,10 +17,12 @@
 #include <credence/language/hir/hir.h>   // for Data_Kind, data_kind_to_string
 #include <credence/language/literal.h>   // for Literal, literal_to_string
 #include <credence/language/operators.h> // for Operator, operator_to_string
+#include <credence/library.h>            // for get_library_function
 #include <credence/types.h>              // for from_lvalue_offset
 #include <credence/util.h>               // for contains, overload, str_trim_ws
 #include <fmt/format.h>                  // for format
 #include <variant>                       // for get, holds_alternative, visit
+#include <vector>                        // for vector
 
 namespace credence::language::hir::type_checking {
 
@@ -211,8 +213,10 @@ Value type_check_function_expression(Context& context,
 {
     auto const& [callee, arguments] = function;
     auto parameters = context.parameters.find(callee.first);
+    std::vector<Value> values{};
     for (std::size_t index = 0; index < arguments.size(); index++) {
         auto value = type_check_expression(context, arguments[index]->value);
+        values.push_back(value);
         if (parameters == context.parameters.end() or
             index >= parameters->second.size())
             continue;
@@ -240,6 +244,10 @@ Value type_check_function_expression(Context& context,
                     callee.first),
                 symbol);
     }
+    auto library = get_library_function(callee.first);
+    if (parameters == context.parameters.end() and library.has_value())
+        type_check_library_function_expression(
+            context, function, values, *library);
     return Value{ Storage::SCALAR, "word" };
 }
 

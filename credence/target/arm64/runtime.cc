@@ -22,6 +22,7 @@
 #include "stack.h"                              // for Stack
 #include <array>                                // for get, array
 #include <credence/error.h>                     // for credence_assert
+#include <credence/library.h>                   // for get_library_function
 #include <credence/object/table.h>              // for get_rvalue_at_lvalue...
 #include <credence/target/common/assembly.h>    // for get_storage_as_string
 #include <credence/target/common/types.h>       // for Stack_Offset, Immediate
@@ -78,66 +79,6 @@
  *****************************************************************************/
 
 namespace credence::target::arm64::runtime {
-
-/**
- * @brief Check at compile time that a storage device holds a buffer address
- *
- * A doubleword register, a stack address, a data section label, or a string
- * is a buffer. A local on the stack is a buffer when it is a string or
- * `null`, and an argument stored before its call when it is a doubleword.
- *
- *  Examples:
- *
- *    is_address_device_pointer_to_buffer(x9)          // true
- *    is_address_device_pointer_to_buffer(w9)          // false
- *    is_address_device_pointer_to_buffer(._L_str1__)  // true
- */
-bool Library_Call_Inserter::is_address_device_pointer_to_buffer(
-    address_t& address)
-{
-    auto& stack = accessor_->stack();
-    auto& table = accessor_->ir().get_table();
-    auto& stack_frame = accessor_->get_frame_in_memory().get_stack_frame();
-    bool is_buffer{ false };
-
-    std::visit(
-        util::overload{ [&](std::monostate) {},
-            [&](common::Stack_Offset const& offset) {
-                auto lvalue = stack->get_lvalue_from_offset(offset);
-                // an argument stored before its call is a doubleword
-                if (common::memory::is_parameter(lvalue) or
-                    type::is_temporary(lvalue)) {
-                    is_buffer = stack->get(offset).second ==
-                                assembly::Operand_Size::Doubleword;
-                    return;
-                }
-                auto type = type::get_type_from_typed_rvalue(
-                    table->get_rvalue_at_lvalue_object_storage(
-                        lvalue, stack_frame));
-                is_buffer = type == "null" or type == "string";
-            },
-            [&](assembly::Register& device) {
-                is_buffer = assembly::is_doubleword_register(device);
-            },
-            [&](common::Immediate& immediate) {
-                if (util::contains(common::assembly::get_storage_as_string<
-                                       assembly::Register>(immediate),
-                        "[sp]"))
-                    is_buffer = true;
-                if (util::contains(common::assembly::get_storage_as_string<
-                                       assembly::Register>(immediate),
-                        "sp,"))
-                    is_buffer = true;
-                if (util::contains(common::assembly::get_storage_as_string<
-                                       assembly::Register>(immediate),
-                        "._L"))
-                    is_buffer = true;
-                if (type::is_typed_rvalue_string(immediate))
-                    is_buffer = true;
-            } },
-        address);
-    return is_buffer;
-}
 
 using library_register = std::deque<assembly::Register>;
 
@@ -276,10 +217,8 @@ void Library_Call_Inserter::make_library_call(Instructions& instructions,
     std::string_view syscall_function,
     library_arguments_t const& arguments)
 {
-    credence_assert(common::runtime::library_list.contains(syscall_function));
-    auto [arg_size] = common::runtime::library_list.at(syscall_function);
+    credence_assert(get_library_function(syscall_function).has_value());
     auto& locals = accessor_->get_frame_in_memory().argument_stack;
-    library_call_argument_check(syscall_function, arguments, arg_size);
     auto& address_accessor = accessor_->addresses();
 
     for (std::size_t i = 0; i < arguments.size(); i++) {

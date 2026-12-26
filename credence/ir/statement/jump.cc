@@ -13,7 +13,7 @@
 
 #include <credence/ir/statement/statement.h>
 
-#include <credence/error.h> // for credence_assert_equal, credence_error
+#include <credence/error.h> // for credence_assert, credence_assert_equal
 #include <credence/ir/instruction.h>         // for Instruction, make_quadruple
 #include <credence/ir/temporary/temporary.h> // for ast_to_ita_instructions
 #include <credence/language/hir/hir.h>       // for data_kind_to_string
@@ -51,9 +51,7 @@ Instructions build_from_goto_statement(Context const& context, Node const& node)
     Instructions instructions{};
     auto statement = node["left"];
     auto label = statement.to_deque().front().to_string();
-    if (!context.internal_symbols.has_key(label))
-        credence_error(
-            fmt::format("Error: label \"{}\" does not exist", label));
+    credence_assert(context.internal_symbols.has_key(label));
 
     instructions.emplace_back(
         make_quadruple(Instruction::GOTO, fmt::format("__L{}", label), ""));

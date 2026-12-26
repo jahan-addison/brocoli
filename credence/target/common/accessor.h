@@ -381,8 +381,6 @@ class Vector_Accessor
   private:
     Entry_Pair get_offset_from_hoisted_symbols(LValue const& vector,
         RValue const& offset);
-    void type_check_invalid_vector_symbol(LValue const& vector,
-        RValue const& offset);
     Entry_Pair get_offset_from_integer_rvalue(LValue const& vector,
         RValue const& offset);
     Entry_Pair get_offset_from_trivial_vector(LValue const& vector);

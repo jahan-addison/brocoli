@@ -15,6 +15,7 @@
 
 #include "assembly.h"                           // for inserter, Mnemonic
 #include "credence/error.h"                     // for credence_assert, thr...
+#include "credence/library.h"                   // for get_library_function
 #include "credence/target/common/accessor.h"    // for Buffer_Accessor
 #include "credence/target/common/assembly.h"    // for direct_immediate
 #include "credence/target/common/memory.h"      // for is_temporary, is_imm...
@@ -724,7 +725,8 @@ void Invocation_Inserter::insert_from_user_defined_function(
 /**
  * @brief Insert a call to a standard library function
  *
- * `print` and `printf` arguments are type checked first
+ * The type checker checks each argument, and a `print` call gets its buffer
+ * length
  */
 void Invocation_Inserter::insert_from_standard_library_function(
     std::string_view routine,
@@ -732,19 +734,11 @@ void Invocation_Inserter::insert_from_standard_library_function(
 {
     auto operands = get_operands_storage_from_argument_stack();
     auto& argument_stack = stack_frame_.argument_stack;
-    m::match(routine)(
-        m::pattern | "putchar"sv = [&] {},
-        m::pattern | "getchar"sv = [&] {},
-        m::pattern | "print"sv =
-            [&] {
-                insert_type_check_stdlib_print_arguments(
-                    argument_stack, operands);
-            },
-        m::pattern | "printf"sv =
-            [&] {
-                insert_type_check_stdlib_printf_arguments(
-                    argument_stack, operands);
-            });
+    auto library = get_library_function(routine);
+    credence_assert(library.has_value() and
+                    is_library_argument_count(*library, argument_stack.size()));
+    if (routine == "print")
+        insert_stdlib_print_length(argument_stack, operands);
     auto library_caller =
         runtime::Library_Call_Inserter{ accessor_, stack_frame_ };
 
@@ -752,30 +746,15 @@ void Invocation_Inserter::insert_from_standard_library_function(
 }
 
 /**
- * @brief Type check the `print` argument, and add its length
+ * @brief Add the `print` buffer length to its operands
  *
- * The argument must be a string or buffer address. Its length is the
- * string's size in the object table, or the last `read(2)` into the buffer.
+ * The length is the string's size in the object table, or the last `read(2)`
+ * into the buffer.
  */
-void Invocation_Inserter::insert_type_check_stdlib_print_arguments(
+void Invocation_Inserter::insert_stdlib_print_length(
     common::memory::Locals const& argument_stack,
     syscall_ns::syscall_arguments_t& operands)
 {
-    auto& address_storage = accessor_->addresses();
-    auto library_caller =
-        runtime::Library_Call_Inserter{ accessor_, stack_frame_ };
-    if (argument_stack.front() != "RET" and
-        not argument_stack.front().starts_with('&'))
-        if (!address_storage.is_lvalue_storage_type(
-                argument_stack.front(), "string") and
-            not library_caller.is_address_device_pointer_to_buffer(
-                operands.front()))
-            throw_compiletime_error(
-                fmt::format("argument '{}' is not a valid buffer address",
-                    argument_stack.front()),
-                "print",
-                std::source_location::current(),
-                "function invocation");
     auto buffer = operands.back();
     auto buffer_size =
         accessor_->buffers().has_read_bytes()
@@ -783,33 +762,6 @@ void Invocation_Inserter::insert_type_check_stdlib_print_arguments(
             : accessor_->buffers().get_size_of_string_lvalue_buffer_address(
                   argument_stack.back(), stack_frame_);
     operands.emplace_back(u32_int_immediate(buffer_size));
-}
-
-/**
- * @brief Type check the `printf` format string
- *
- * It must be a string or buffer address
- */
-void Invocation_Inserter::insert_type_check_stdlib_printf_arguments(
-    common::memory::Locals const& argument_stack,
-    syscall_ns::syscall_arguments_t& operands)
-{
-    auto& address_storage = accessor_->addresses();
-    auto library_caller =
-        runtime::Library_Call_Inserter{ accessor_, stack_frame_ };
-
-    if (argument_stack.front() == "RET" or
-        type::is_typed_rvalue_string(argument_stack.front()))
-        return;
-    if (!address_storage.is_lvalue_storage_type(
-            argument_stack.front(), "string") and
-        not library_caller.is_address_device_pointer_to_buffer(
-            operands.front()))
-        throw_compiletime_error(
-            fmt::format("invalid format string '{}'", argument_stack.front()),
-            "printf",
-            std::source_location::current(),
-            "function invocation");
 }
 
 /**

@@ -17,6 +17,7 @@
 #include <credence/language/hir/hir.h>   // for Data_Kind
 #include <credence/language/hir/types.h> // for LValue, RValue, Type, Label
 #include <credence/language/literal.h>   // for Literal
+#include <credence/library.h>            // for Library_Function
 #include <credence/types.h>              // for integral_unary_types
 #include <credence/util.h>               // for AST_Node
 #include <cstddef>                       // for size_t
@@ -233,6 +234,12 @@ Value get_value_from_literal(literal::Literal const& literal);
     std::string_view message,
     std::string_view symbol,
     std::source_location const& location = std::source_location::current());
+
+// library
+void type_check_library_function_expression(Context const& context,
+    Data_Kind::Function const& function,
+    std::vector<Value> const& values,
+    Library_Function const& library);
 
 // unary
 Value type_check_unary_expression(Context& context,
