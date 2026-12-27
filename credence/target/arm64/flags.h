@@ -47,7 +47,7 @@ namespace credence::target::arm64::detail::flags {
 /**
  * @brief ARM64 instruction flags
  *
- *  * Align_Folded - the second operand is the stack slot of a pointer, from
+ *  * Align_Folded - the second operand is the stack location of a pointer, from
  *    the top of the frame
  *
  *  * Align_SP - the third operand is the pre-indexed frame allocation,

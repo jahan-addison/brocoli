@@ -63,14 +63,15 @@ using Locals = type::Stack;
  *  * argument_stack - the arguments of the next call, pushed by PUSH in
  *    reverse order, so the front is the first argument
  *
- *  * argument_slots - the slot of each argument stored before its call
+ *  * argument_locations - the stack location of each argument stored before its
+ *    call
  *
- *  * call_stack - the caller of each call in progress, pushed at CALL and
- *    popped at POP, so its back is the caller of `tail`
+ *  * call_stack - the calling function of each call in progress, pushed at
+ *    CALL and popped at POP, so its back is the calling function of `tail`
  *
  *  * symbol - the name of the function under translation
  *
- *  * tail - the last function called, whose return value is in the return
+ *  * tail - the last function called, with its return value in the return
  *    register
  */
 struct Stack_Frame
@@ -94,9 +95,9 @@ struct Stack_Frame
     }
 
     Locals argument_stack{};
-    // the stack slot of each argument that was stored before its call, or
+    // the stack location of each argument that was stored before its call, or
     // empty when the argument is resolved from the argument stack
-    Locals argument_slots{};
+    Locals argument_locations{};
     Locals call_stack{ "main" };
     Label symbol{ "main" };
     Label tail{};

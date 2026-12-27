@@ -73,7 +73,7 @@
  *   x18      = platform register on Darwin, never used
  *   x19      = argc, argv scratch register
  *
- *   A local whose address is taken, vectors, and vector offsets are always
+ *   A local with its address taken, vectors, and vector offsets are always
  *   on the stack
  *
  *****************************************************************************/
@@ -86,8 +86,8 @@ using library_register = std::deque<assembly::Register>;
  * @brief Load a library call argument into its register
  *
  * A string is loaded from its page address, and a float or double from the
- * data section. Any other argument is moved from its device: a stack slot is
- * loaded, `argc` on Linux is loaded through its address in x19, and a word
+ * data section. Any other argument is moved from its device: a stack address is
+ * loaded, `argc` on Linux is loaded from its address in x19, and a word
  * register is moved to the word half of the argument register.
  */
 void Library_Call_Inserter::
@@ -211,7 +211,7 @@ bool Library_Call_Inserter::try_insert_operand_from_argv_rvalue(
  * The argument count is checked, and each argument is loaded into the next
  * argument register of its size and type. An argument in x0 is the return
  * value of an earlier call, which was stored to its local, so it is loaded
- * from the local's slot.
+ * from the local's stack location.
  */
 void Library_Call_Inserter::make_library_call(Instructions& instructions,
     std::string_view syscall_function,

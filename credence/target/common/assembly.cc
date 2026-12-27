@@ -86,7 +86,7 @@ Immediate get_result_from_trivial_relational_expression(Immediate const& lhs,
  * @brief Compute an arithmetic expression of two immediates
  *
  * The result has the type of the left-hand-side, so an `int` expression is
- * computed with `int` arithmetic
+ * evaluated with `int` arithmetic
  *
  *  Examples:
  *

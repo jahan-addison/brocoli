@@ -27,7 +27,7 @@
 /****************************************************************************
  * x86-64 Stack
  *
- * The stack slots of a function's frame, as offsets below rbp. The stack
+ * A push-down stack of a function's frame, as offsets below rbp. The stack
  * grows down, and the frame size keeps rsp 16-byte aligned at each call, as
  * the System V ABI requires.
  *
@@ -78,14 +78,14 @@ class Stack::Stack_IMPL
         return stack_address.contains(lvalue) and not empty_at(lvalue);
     }
     /**
-     * @brief Get an lvalue's slot offset and size
+     * @brief Get the stack location offset and size from an lvalue
      */
     constexpr Entry get(LValue const& lvalue) { return stack_address[lvalue]; }
 
     /**
-     * @brief Get the slot offset and size at an offset
+     * @brief Get the stack location lvalue and size from an offset
      *
-     * An offset with no slot is empty
+     * An offset with no address is empty
      */
     constexpr Entry get(Offset offset) const
     {
@@ -126,7 +126,7 @@ class Stack::Stack_IMPL
     }
 
     /**
-     * @brief Get the slot's operand size at an offset
+     * @brief Get the word size of an offset address
      */
     constexpr assembly::Operand_Size get_operand_size_from_offset(
         Offset offset) const
@@ -142,9 +142,9 @@ class Stack::Stack_IMPL
     }
 
     /**
-     * @brief Allocate an lvalue slot the size of an immediate
+     * @brief Set and allocate an address from an immediate
      *
-     * An lvalue that has a slot keeps it
+     * An lvalue that has an address keeps it
      */
     constexpr void set_address_from_immediate(LValue const& lvalue,
         assembly::Immediate const& rvalue)
@@ -158,7 +158,7 @@ class Stack::Stack_IMPL
     }
 
     /**
-     * @brief Allocate an lvalue slot the size of a register
+     * @brief Set and allocate an address from an accumulator register size
      */
     constexpr void set_address_from_accumulator(LValue const& lvalue,
         assembly::Register acc)
@@ -172,7 +172,7 @@ class Stack::Stack_IMPL
     }
 
     /**
-     * @brief Allocate an lvalue slot the size of a type
+     * @brief Set and allocate an address from a type
      */
     constexpr void set_address_from_type(LValue const& lvalue, Type const& type)
     {
@@ -184,10 +184,10 @@ class Stack::Stack_IMPL
     }
 
     /**
-     * @brief Allocate a slot for an lvalue below the last allocation
+     * @brief Allocate an address for an lvalue below the last allocation
      *
      * An offset may already be taken by a vector element set in a chunk, so
-     * the slot is the next offset that is free
+     * the address is the next offset that is free
      */
     constexpr void allocate_aligned_lvalue(LValue const& lvalue,
         Size value_size,
@@ -200,7 +200,8 @@ class Stack::Stack_IMPL
     }
 
     /**
-     * @brief Allocate a quadword slot for a pointer, aligned to 8 bytes
+     * @brief Set and allocate an address from another address (pointer),
+     * aligned to 8 bytes
      */
     constexpr void set_address_from_address(LValue const& lvalue)
     {
@@ -275,9 +276,9 @@ class Stack::Stack_IMPL
     }
 
     /**
-     * @brief Allocate an lvalue slot of a size
+     * @brief Set and allocate an address from a size
      *
-     * An lvalue that has a slot keeps it
+     * An lvalue that has an address keeps it
      */
     constexpr void set_address_from_size(LValue const& lvalue,
         Offset allocation,
@@ -290,7 +291,7 @@ class Stack::Stack_IMPL
     }
 
     /**
-     * @brief Get the slot's lvalue at an offset, or empty
+     * @brief Get the lvalue at an offset address, or empty
      */
     constexpr std::string get_lvalue_from_offset(Offset offset) const
     {

@@ -37,8 +37,9 @@
  * ARM64 Memory Accessor
  *
  * The Memory_Accessor of the ARM64 target, and the device of each local:
- * a register in a frame with no calls, or a stack slot. A local whose
- * address is taken is always on the stack, since a register has no address.
+ * a register in a frame with no calls, or an address on the stack. A local
+ * with its address taken is always on the stack, since a register has no
+ * address.
  *
  *  Example:
  *
@@ -78,7 +79,7 @@
  *   x18      = platform register on Darwin, never used
  *   x19      = argc, argv scratch register
  *
- *   A local whose address is taken, vectors, and vector offsets are always
+ *   A local with its address taken, vectors, and vector offsets are always
  *   on the stack
  *
  *****************************************************************************/
@@ -216,7 +217,7 @@ using Flag_Accessor = common::Flag_Accessor;
 /**
  * @brief ARM64 accumulator register, w8 or x8
  *
- * A signal register set by an inserter is returned once in place of the
+ * A signal register set by an inserter is returned once instead of the
  * accumulator
  */
 struct Accumulator_Accessor : public ARM64_Accumulator_Accessor
@@ -245,7 +246,7 @@ struct Instruction_Accessor : public ARM64_Instruction_Accessor
 /**
  * @brief Local registers, and the stack move register
  *
- * Local registers are reset at the end of each function
+ * Note: Local registers are reset at the end of each function
  */
 struct Register_Accessor : public ARM64_Register_Accessor
 {
@@ -278,7 +279,8 @@ struct Register_Accessor : public ARM64_Register_Accessor
  * @brief Storage device of each local in the function
  *
  * A local gets a local register when its frame makes no calls, a register is
- * left, and its address is not taken, and a stack slot otherwise. The devices
+ * left, and its address is not taken, and an address on the stack otherwise.
+ * The devices
  * are reset at each `BeginFunc`.
  */
 class Device_Accessor

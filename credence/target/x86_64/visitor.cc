@@ -167,18 +167,19 @@ void IR_Instruction_Visitor::from_func_start_ita(Label const& label)
     x8664_add_asm(inst, sub, rsp, imm);
     if (name == "main")
         return;
-    // a call overwrites the argument registers, so store each parameter in its
-    // slot
+    // a call overwrites the argument registers, so store each parameter on
+    // the stack
     for (std::size_t index = 0; index < frame.parameters.size(); index++) {
         auto const& parameter = frame.parameters.at(index);
         auto value =
             parameter.starts_with('*')
                 ? memory::registers::available_qword_register.at(index)
                 : memory::registers::available_dword_register.at(index);
-        auto slot = fmt::format(
+        auto location = fmt::format(
             "__parameter_{}", type::get_unary_rvalue_reference(parameter));
-        accessor_->stack()->set_address_from_accumulator(slot, value);
-        x8664_add_asm(inst, mov, accessor_->stack()->get(slot).first, value);
+        accessor_->stack()->set_address_from_accumulator(location, value);
+        x8664_add_asm(
+            inst, mov, accessor_->stack()->get(location).first, value);
     }
 }
 
@@ -249,8 +250,8 @@ void IR_Instruction_Visitor::from_locl_ita(ir::Quadruple const& inst)
  * @brief IR Instruction Instruction::PUSH
  *
  * Call arguments are pushed in reverse order, so each is added to the front of
- * the argument stack. An argument stored in a slot before the call is loaded
- * from its slot.
+ * the argument stack. An argument stored on the stack before the call is loaded
+ * from the stack.
  */
 void IR_Instruction_Visitor::from_push_ita(ir::Quadruple const& inst)
 {
@@ -258,22 +259,22 @@ void IR_Instruction_Visitor::from_push_ita(ir::Quadruple const& inst)
     auto argument = std::get<1>(inst);
     stack_frame_.argument_stack.emplace_front(
         object::lvalue_at_temporary_object_address(argument, frame));
-    stack_frame_.argument_slots.emplace_front(
+    stack_frame_.argument_locations.emplace_front(
         accessor_->stack()->is_allocated(argument) ? argument : "");
 }
 
 /**
  * @brief IR Instruction Instruction::POP
  *
- * The call's arguments are in registers, so the argument stack and slots are
- * cleared and nothing is emitted
+ * The call's arguments are in registers, so the argument stack and stored
+ * arguments are cleared and nothing is emitted
  */
 void IR_Instruction_Visitor::from_pop_ita(
     [[maybe_unused]] ir::Quadruple const& inst)
 {
     stack_frame_.size = 0;
     stack_frame_.argument_stack.clear();
-    stack_frame_.argument_slots.clear();
+    stack_frame_.argument_locations.clear();
     stack_frame_.call_stack.pop_back();
 }
 
@@ -354,10 +355,10 @@ void IR_Instruction_Visitor::from_call_ita(ir::Quadruple const& inst)
 /**
  * @brief IR Instruction Instruction::MOV
  *
- * The lvalue and rvalue select the inserter:
+ * The inserter is determined by the lvalue and rvalue:
  *
- *  * A temporary or dereference argument slot, `_p1_1`, is stored on the stack,
- *    since the accumulator is overwritten before the call
+ *  * A temporary or dereference function parameter, `_p1_1`, is stored on the
+ *    stack, since the accumulator is overwritten before the call
  *
  *  * A temporary is its expression's value in the accumulator
  *
@@ -394,8 +395,8 @@ void IR_Instruction_Visitor::from_mov_ita(ir::Quadruple const& inst)
     };
 
     m::match(lhs, rhs)(
-        // a computed argument is stored before the next instruction, otherwise
-        // it's resolved when pushed
+        // an evaluated argument is stored before the next instruction,
+        // otherwise it's resolved when pushed
         m::pattern | m::ds(m::app(is_parameter, true), m::_) =
             [&] {
                 auto const& held = accessor_->state().get_held_temporary();
@@ -465,7 +466,7 @@ bool IR_Instruction_Visitor::is_temporary_used_after_next_instruction(
 }
 
 /**
- * @brief Store a temporary's value in a stack slot
+ * @brief Store a temporary's value on the stack
  *
  *  Example:
  *
@@ -481,15 +482,15 @@ bool IR_Instruction_Visitor::is_temporary_used_after_next_instruction(
  *    mov eax, dword ptr [rbp - 12]
  */
 void IR_Instruction_Visitor::insert_temporary_to_stack(LValue const& temporary,
-    LValue const& slot)
+    LValue const& location)
 {
     auto& instructions = accessor_->instructions()->get_instructions();
     auto operand_inserter = Operand_Inserter{ accessor_ };
     auto value = operand_inserter.insert_operand_into_accumulator(temporary);
-    if (!accessor_->stack()->is_allocated(slot))
-        accessor_->stack()->set_address_from_accumulator(slot, value);
+    if (!accessor_->stack()->is_allocated(location))
+        accessor_->stack()->set_address_from_accumulator(location, value);
     x8664_add_asm(
-        instructions, mov, accessor_->stack()->get(slot).first, value);
+        instructions, mov, accessor_->stack()->get(location).first, value);
 }
 
 /**
@@ -607,7 +608,7 @@ void IR_Instruction_Visitor::from_leave_ita(
     [[maybe_unused]] ir::Quadruple const& inst)
 {
     auto& instructions = accessor_->instructions()->get_instructions();
-    // `main` is the entry point, so there is no caller to return to
+    // `main` is the entry point, so there is no calling function to return to
     if (stack_frame_.symbol == "main") {
         if (ir::stack_frame_contains_call_instruction(
                 stack_frame_.get_stack_frame(),

@@ -31,8 +31,8 @@
 /****************************************************************************
  * ARM64 Stack
  *
- * The stack slots of a function's frame, as offsets from the stack pointer.
- * The frame record, x29 and x30, is at the bottom of the frame, each slot is
+ * A push-down stack of a function's frame, as offsets from the stack pointer.
+ * The frame record, x29 and x30, is at the bottom of the frame, each address is
  * aligned to its size above it, and the frame size is aligned up to 16
  * bytes.
  *
@@ -90,7 +90,7 @@ class Stack::Stack_IMPL
     constexpr Size get_aad_local_size() { return aad_local_size; }
 
     /**
-     * @brief Get an lvalue's slot offset and size
+     * @brief Get the stack location offset and size from an lvalue
      */
     Entry get(LValue const& lvalue)
     {
@@ -101,9 +101,9 @@ class Stack::Stack_IMPL
     }
 
     /**
-     * @brief Get the slot offset and size at an offset
+     * @brief Get the stack location lvalue and size from an offset
      *
-     * An offset with no slot is empty
+     * An offset with no address is empty
      */
     Entry get(Offset offset) const
     {
@@ -155,7 +155,7 @@ class Stack::Stack_IMPL
     }
 
     /**
-     * @brief Get the slot's operand size at an offset
+     * @brief Get the word size of an offset address
      */
     constexpr Operand_Size get_operand_size_from_offset(Offset offset) const
     {
@@ -195,8 +195,8 @@ class Stack::Stack_IMPL
     /**
      * @brief Get a stack vector element's offset
      *
-     * The vector is allocated in one chunk, with its elements in ascending 8
-     * byte slots from its offset
+     * The vector is allocated in one chunk, with each element 8 bytes above
+     * the last from its offset
      *
      *  Example:
      *
@@ -223,7 +223,7 @@ class Stack::Stack_IMPL
     /**
      * @brief Get a stack vector's allocation
      *
-     * Each element is an 8 byte slot, with 16 bytes after the elements
+     * Each element is 8 bytes, with 16 bytes after the elements
      */
     Size get_stack_size_from_table_vector(object::Vector const& vector)
     {
@@ -231,9 +231,9 @@ class Stack::Stack_IMPL
     }
 
     /**
-     * @brief Allocate an lvalue slot of a size
+     * @brief Set and allocate an address from a size
      *
-     * An lvalue that has a slot keeps it
+     * An lvalue that has an address keeps it
      */
     constexpr void set_address_from_size(LValue const& lvalue,
         Offset offset_address,
@@ -245,8 +245,8 @@ class Stack::Stack_IMPL
     }
 
     /**
-     * @brief Allocate a doubleword slot for an address taken in a frame,
-     * counted as a frame pointer slot
+     * @brief Allocate a doubleword on the stack for an address taken in a
+     * frame, counted as a pointer in the frame
      */
     void allocate_pointer_on_stack(Label const& frame)
     {
@@ -255,7 +255,7 @@ class Stack::Stack_IMPL
     }
 
     /**
-     * @brief Get the number of pointer slots allocated in a frame
+     * @brief Get the number of pointers allocated in a frame
      */
     Size get_pointer_count(Label const& frame) const
     {
@@ -263,7 +263,7 @@ class Stack::Stack_IMPL
     }
 
     /**
-     * @brief Allocate an lvalue slot of an operand size
+     * @brief Set and allocate an address from an operand size
      */
     constexpr void set_address_from_size(LValue const& lvalue,
         Operand_Size operand = Operand_Size::Word)
@@ -275,7 +275,7 @@ class Stack::Stack_IMPL
     }
 
     /**
-     * @brief Set an lvalue's slot to the top of the stack, as a doubleword
+     * @brief Set an lvalue's address to the top of the stack, as a doubleword
      */
     constexpr void add_address_location_to_stack(LValue const& lvalue)
     {
@@ -285,7 +285,7 @@ class Stack::Stack_IMPL
     }
 
     /**
-     * @brief Get the slot's lvalue at an offset, or empty
+     * @brief Get the lvalue at an offset address, or empty
      */
     constexpr std::string get_lvalue_from_offset(Offset offset) const
     {

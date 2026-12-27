@@ -54,7 +54,7 @@
  *    mov w12, w8
  *    mov w8, w12
  *    cmp w8, #10
- *    b.gt ._L6__main      // the IF is fused with its comparison
+ *    b.gt ._L6__main      // the IF is combined with its comparison
  *
  ****************************************************************************/
 
@@ -76,7 +76,7 @@
  *   x18      = platform register on Darwin, never used
  *   x19      = argc, argv scratch register
  *
- *   A local whose address is taken, vectors, and vector offsets are always
+ *   A local with its address taken, vectors, and vector offsets are always
  *   on the stack
  *
  *****************************************************************************/
@@ -181,8 +181,8 @@ struct Bitwise_Operator_Inserter : public ARM64_Bitwise_Operator_Inserter
  * @brief Translate a call and its arguments
  *
  * The arguments are resolved to their devices before any is loaded into
- * its register, so an argument computed into a scratch register, such as a
- * global, is stored in an argument slot first
+ * its register, so an argument evaluated into a scratch register, such as a
+ * global, is stored on the stack first
  */
 struct Invocation_Inserter : public ARM64_Invocation_Inserter
 {
@@ -344,7 +344,7 @@ class Operand_Inserter : public ARM64_Operand_Inserter
     void insert_from_accumulator_to_lvalue(LValue const& lhs,
         Register accumulator);
     bool is_local_vector_offset(RValue const& rvalue);
-    Size get_pointee_size(LValue const& pointer);
+    Size get_size_from_pointer(LValue const& pointer);
     Size get_pointer_stride(LValue const& pointer);
     Storage get_operand_storage_from_local_vector_offset(RValue const& rvalue);
 

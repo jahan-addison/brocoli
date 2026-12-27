@@ -53,7 +53,7 @@ using flags = unsigned int;
  *  * Align - a stack pointer `sub` or `add` immediate is the aligned frame
  *    size, known only at the end of the function
  *
- *  * Argument - a stack operand is a quadword argument slot
+ *  * Argument - a stack operand is a quadword function parameter
  *
  *  * QWord_Dest - the destination is a quadword
  *

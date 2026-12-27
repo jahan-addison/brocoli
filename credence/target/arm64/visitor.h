@@ -64,7 +64,7 @@
  *   x18      = platform register on Darwin, never used
  *   x19      = argc, argv scratch register
  *
- *   A local whose address is taken, vectors, and vector offsets are always
+ *   A local with its address taken, vectors, and vector offsets are always
  *   on the stack
  *
  *****************************************************************************/
@@ -91,7 +91,8 @@ class IR_Instruction_Visitor final : public ir::IR_Visitor
 
   private:
     bool is_temporary_used_after_next_instruction(LValue const& temporary);
-    void insert_temporary_to_stack(LValue const& temporary, LValue const& slot);
+    void insert_temporary_to_stack(LValue const& temporary,
+        LValue const& location);
     void insert_to_pointer(LValue const& pointer, RValue const& rvalue);
 
   public:

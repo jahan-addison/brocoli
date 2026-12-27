@@ -86,9 +86,9 @@ Register Syscall_Invocation_Inserter::get_storage_register_from_safe_address(
 /**
  * @brief Move a value in x6 to its argument register
  *
- * A value computed into x6 for a syscall signals that the result is in w0 after
- * the syscall, for the next lvalue's assignment. It returns false when the move
- * is made, so the caller moves any other argument.
+ * A value evaluated into x6 for a syscall signals that the result is in w0
+ * after the syscall, for the next lvalue's assignment. It returns false when
+ * the move is made, so the caller moves any other argument.
  */
 bool Syscall_Invocation_Inserter::check_signal_register_from_safe_address(
     Instructions& instructions,
@@ -157,9 +157,7 @@ void Syscall_Invocation_Inserter::make_syscall(
     credence_assert(syscall_list.contains(syscall));
     credence_assert(arguments.size() <= 6);
 
-    target::common::syscall_ns::syscall_t syscall_entry{ 0, 0 };
-
-    syscall_entry = syscall_list.at(syscall);
+    auto const& syscall_entry = syscall_list.at(syscall);
 
     credence_assert_equal(syscall_entry[1], arguments.size());
 
@@ -197,7 +195,7 @@ void Syscall_Invocation_Inserter::make_syscall(
 /**
  * @brief Load each syscall argument into its register
  *
- * A data section label is loaded from its page address, a stack slot is
+ * A data section label is loaded from its page address, a stack address is
  * loaded, and a word register is moved to the word half of the argument
  * register
  */

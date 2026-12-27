@@ -68,7 +68,7 @@
  *   x18      = platform register on Darwin, never used
  *   x19      = argc, argv scratch register
  *
- *   A local whose address is taken, vectors, and vector offsets are always
+ *   A local with its address taken, vectors, and vector offsets are always
  *   on the stack
  *
  *****************************************************************************/
@@ -972,7 +972,7 @@ constexpr Operand_Size get_operand_size_from_register(Register acc)
 /**
  * @brief Get the operand size of a type's value
  *
- * A string is its address, so it is a doubleword
+ * Note: A string is its address, so it is a doubleword
  *
  *  Examples:
  *

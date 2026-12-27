@@ -104,7 +104,7 @@ using Union_Globals = Ordered_Map<LValue, Union_Variable>;
  *
  * Note: the state a stage keeps for itself is in a side table of that stage
  * keyed by the function, such as the label addresses of ir::Frame_Visitor or
- * the pointer slots of each backend's stack, so the record only holds what more
+ * the pointers on each backend's stack, so the record only holds what more
  * than one stage reads
  */
 class Function

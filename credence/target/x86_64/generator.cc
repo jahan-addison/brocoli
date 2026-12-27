@@ -161,7 +161,7 @@ constexpr std::string emit_immediate_storage(Immediate const& immediate)
 /**
  * @brief Emit a stack offset below rbp with its size prefix
  *
- * An argument slot is a quadword, and an address has no size prefix, such
+ * A function parameter is a quadword, and an address has no size prefix, such
  * as the operand of `lea`
  *
  *  Examples:
@@ -353,7 +353,7 @@ std::size_t get_alignment_size_from_typed_rvalue(
  * @brief Set each global in the data section
  *
  * A global is a vector, and a global with one value, `counter 5;`, is aligned
- * to its type. Each element's offset is recorded for its loads and stores.
+ * to its type. Each element's offset is saved for its loads and stores.
  */
 void Data_Emitter::set_data_globals()
 {

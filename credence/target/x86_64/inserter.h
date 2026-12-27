@@ -54,7 +54,7 @@
  *    mov dword ptr [rbp - 12], eax
  *    mov eax, dword ptr [rbp - 12]
  *    cmp eax, 10
- *    jg ._L6__main                    // the IF is fused with its comparison
+ *    jg ._L6__main                    // the IF is combined with its comparison
  *
  ****************************************************************************/
 
@@ -192,8 +192,8 @@ struct Bitwise_Operator_Inserter : public X8664_Bitwise_Operator_Inserter
  * @brief Translate a call and its arguments
  *
  * The arguments are resolved to their devices before any is loaded into
- * its register, and a parameter in an argument register is stored in an
- * argument slot first
+ * its register, and a parameter in an argument register is stored on the
+ * stack first
  */
 struct Invocation_Inserter : public X8664_Invocation_Inserter
 {
@@ -217,7 +217,7 @@ struct Invocation_Inserter : public X8664_Invocation_Inserter
         X8664_Invocation_Inserter::arguments_t& operands) override;
 
   private:
-    unsigned int argument_slot_index{ 0 };
+    unsigned int argument_location_index{ 0 };
 };
 
 /**
@@ -342,7 +342,7 @@ class Instruction_Inserter : public X8664_Instruction_Inserter
  * @brief Load and store the operands of an assignment
  *
  * An operand is loaded into its device or the accumulator, and the accumulator
- * is stored to an lvalue at its slot's size
+ * is stored to an lvalue at its size on the stack
  */
 class Operand_Inserter : public X8664_Operand_Inserter
 {
@@ -358,7 +358,7 @@ class Operand_Inserter : public X8664_Operand_Inserter
     Register insert_operand_into_accumulator(RValue const& rvalue);
     void insert_from_accumulator_to_lvalue(LValue const& lhs,
         Register accumulator);
-    Size get_pointee_size(LValue const& pointer);
+    Size get_size_from_pointer(LValue const& pointer);
 
   public:
     void insert_from_immediate_rvalues(Immediate const& lhs,

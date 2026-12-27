@@ -90,8 +90,8 @@ namespace m = matchit;
 namespace detail {
 
 /**
- * @brief Take the next argument register for a size, or a stack slot when none
- * is left
+ * @brief Take the next argument register for a size, or a stack location when
+ * none is left
  *
  * The quadword and doubleword lists are the same registers, so both are
  * taken together, and the next argument after `rdi` is `r8d`, not `edi`
@@ -110,7 +110,7 @@ assembly::Storage Register_Accessor::get_available_register(
 }
 
 /**
- * @brief Allocate a local's stack slot for its type
+ * @brief Allocate a local's stack address for its type
  *
  * The size is the local's value size in the object table
  */
@@ -122,7 +122,7 @@ void Device_Accessor::insert_lvalue_to_device(LValue const& lvalue)
 }
 
 /**
- * @brief Allocate a pointer's stack slot, an aligned quadword
+ * @brief Allocate a pointer's stack address, an aligned quadword
  */
 void Device_Accessor::insert_pointer_to_device(LValue const& lvalue)
 {
@@ -132,10 +132,10 @@ void Device_Accessor::insert_pointer_to_device(LValue const& lvalue)
 /**
  * @brief Get an lvalue's address and the instructions that load it
  *
- * A dereference loads the pointer into rax and flags the next instruction as
- * indirect, a global vector element is relative to rip, a local vector element
- * is its offset in the vector, and a local is its stack slot. A global's size
- * prefix is left out for an address, such as `lea`.
+ * A dereference loads the pointer into rax and sets `flag::Indirect` on the
+ * next instruction, a global vector element is relative to rip, a local vector
+ * element is its offset in the vector, and a local is its stack location. A
+ * global's size prefix is left out for an address, such as `lea`.
  */
 Address_Accessor::Address
 Address_Accessor::get_lvalue_address_and_insertion_instructions(
@@ -184,7 +184,7 @@ Address_Accessor::get_lvalue_address_and_insertion_instructions(
 /**
  * @brief Check if a storage device is a quadword
  *
- * A string, an address relative to rip, or an element of `argv` is an
+ * Note: A string, an address relative to rip, or an element of `argv` is an
  * address, so it is a quadword
  */
 bool Address_Accessor::is_qword_storage_size(

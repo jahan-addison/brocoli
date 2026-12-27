@@ -103,7 +103,7 @@ assembly::Register get_storage_register_from_safe_address(
 /**
  * @brief Move a value in rcx to its syscall register
  *
- * A value computed into rcx for a syscall signals that the result is in eax
+ * A value evaluated into rcx for a syscall signals that the result is in eax
  * after the syscall, for the next lvalue's assignment. It returns false when
  * the move is made, so the caller moves any other argument.
  */
@@ -208,9 +208,7 @@ void make_syscall(
     credence_assert(syscall_list.contains(syscall));
 
     credence_assert(arguments.size() <= 6);
-    target::common::syscall_ns::syscall_t syscall_entry{ 0, 0 };
-
-    syscall_entry = syscall_list.at(syscall);
+    auto const& syscall_entry = syscall_list.at(syscall);
 
     credence_assert_equal(syscall_entry[1], arguments.size());
 

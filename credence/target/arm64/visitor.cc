@@ -83,7 +83,7 @@
  *   x18      = platform register on Darwin, never used
  *   x19      = argc, argv scratch register
  *
- *   A local whose address is taken, vectors, and vector offsets are always
+ *   A local with its address taken, vectors, and vector offsets are always
  *   on the stack
  *
  *****************************************************************************/
@@ -179,8 +179,8 @@ void IR_Instruction_Visitor::from_func_start_ita(Label const& label)
         }
         return;
     }
-    // a call overwrites the argument registers, so store each parameter in its
-    // slot
+    // a call overwrites the argument registers, so store each parameter on
+    // the stack
     auto& frame = table->get_stack_frame(name);
     if (!ir::stack_frame_contains_call_instruction(
             frame, accessor_->ir().get_ir_instructions()))
@@ -188,22 +188,22 @@ void IR_Instruction_Visitor::from_func_start_ita(Label const& label)
     for (std::size_t index = 0; index < frame.parameters.size(); index++) {
         auto const& parameter = frame.parameters.at(index);
         auto pointer = parameter.starts_with('*');
-        auto slot = fmt::format(
+        auto location = fmt::format(
             "__parameter_{}", type::get_unary_rvalue_reference(parameter));
         accessor_->stack()->set_address_from_size(
-            slot, pointer ? Operand_Size::Doubleword : Operand_Size::Word);
+            location, pointer ? Operand_Size::Doubleword : Operand_Size::Word);
         auto value =
             pointer ? memory::registers::available_doubleword_argument.at(index)
                     : memory::registers::available_word_argument.at(index);
         arm64_add_asm(
-            instructions, str, value, accessor_->stack()->get(slot).first);
+            instructions, str, value, accessor_->stack()->get(location).first);
     }
 }
 
 /**
  * @brief IR Instruction Instruction::FUNC_END
  *
- * The function's frame size is recorded for its prologue and epilogue, and the
+ * The function's frame size is saved for its prologue and epilogue, and the
  * registers and stack are reset for the next function
  */
 void IR_Instruction_Visitor::from_func_end_ita(
@@ -217,14 +217,14 @@ void IR_Instruction_Visitor::from_func_end_ita(
 /**
  * @brief IR Instruction Instruction::MOV
  *
- * The lvalue and rvalue select the inserter:
+ * The inserter is determined by the lvalue and rvalue:
  *
- *  * A temporary or dereference argument slot, `_p1_1`, is stored on the stack,
- *    since the accumulator is overwritten before the call
+ *  * A temporary or dereference function parameter, `_p1_1`, is stored on the
+ *    stack, since the accumulator is overwritten before the call
  *
  *  * A temporary is its expression's value in the accumulator
  *
- *  * A dereference, `*b = x`, is a store through the pointer
+ *  * A dereference, `*b = x`, is a store to the pointer's address
  *
  *  * A global vector element is a load or store from the data section
  *
@@ -259,8 +259,8 @@ void IR_Instruction_Visitor::from_mov_ita(ir::Quadruple const& inst)
     };
 
     m::match(lhs, rhs)(
-        // a computed argument is stored before the next instruction, otherwise
-        // it's resolved when pushed
+        // an evaluated argument is stored before the next instruction,
+        // otherwise it's resolved when pushed
         m::pattern | m::ds(m::app(is_parameter, true), m::_) =
             [&] {
                 auto const& held = accessor_->state().get_held_temporary();
@@ -279,7 +279,7 @@ void IR_Instruction_Visitor::from_mov_ita(ir::Quadruple const& inst)
                     is_temporary_used_after_next_instruction(lhs))
                     insert_temporary_to_stack(lhs, lhs);
             },
-        // an assignment through a pointer, `*b = x`
+        // an assignment to a pointer's address, `*b = x`
         m::pattern |
             m::ds(m::app(type::is_dereference_expression, true), m::_) =
             [&] {
@@ -298,7 +298,7 @@ void IR_Instruction_Visitor::from_mov_ita(ir::Quadruple const& inst)
         m::pattern | m::_ =
             [&] { operand_inserter.insert_from_mnemonic_operand(lhs, rhs); });
 
-    // store the lvalue's register back to its slot
+    // store the lvalue's register back on the stack
     if (!is_parameter(lhs) and not type::is_temporary(lhs) and
         accessor_->stack()->is_allocated(lhs)) {
         auto& instructions = accessor_->instructions()->get_instructions();
@@ -351,9 +351,10 @@ bool IR_Instruction_Visitor::is_temporary_used_after_next_instruction(
 }
 
 /**
- * @brief Store a temporary's value in a stack slot
+ * @brief Store a temporary's value on the stack
  *
- * The slot is the temporary itself, or the argument slot it is assigned to,
+ * The stack location is the temporary itself, or the function parameter it is
+ * assigned to,
  * allocated at the value's size
  *
  *  Example:
@@ -370,7 +371,7 @@ bool IR_Instruction_Visitor::is_temporary_used_after_next_instruction(
  *    ldr w10, [sp, #16]
  */
 void IR_Instruction_Visitor::insert_temporary_to_stack(LValue const& temporary,
-    LValue const& slot)
+    LValue const& location)
 {
     auto& instructions = accessor_->instructions()->get_instructions();
     auto operand_inserter = Operand_Inserter{ accessor_ };
@@ -380,18 +381,18 @@ void IR_Instruction_Visitor::insert_temporary_to_stack(LValue const& temporary,
     auto size = assembly::is_doubleword_register(value)
                     ? Operand_Size::Doubleword
                     : Operand_Size::Word;
-    if (!accessor_->stack()->is_allocated(slot))
-        accessor_->stack()->set_address_from_size(slot, size);
+    if (!accessor_->stack()->is_allocated(location))
+        accessor_->stack()->set_address_from_size(location, size);
     arm64_add_asm(
-        instructions, str, value, accessor_->stack()->get(slot).first);
+        instructions, str, value, accessor_->stack()->get(location).first);
 }
 
 /**
  * @brief Store a value at the address in a pointer
  *
- * The store is the pointee's size, so a word is sign-extended into a pointer to
- * a doubleword. The pointer is a parameter register, a local register, or a
- * stack slot loaded into x10.
+ * The store is the size of the type it points to, so a word is sign-extended
+ * into a pointer to a doubleword. The pointer is a parameter register, a local
+ * register, or a stack address loaded into x10.
  *
  *  Example:
  *
@@ -408,7 +409,7 @@ void IR_Instruction_Visitor::insert_to_pointer(LValue const& pointer,
     auto& instructions = accessor_->instructions()->get_instructions();
     auto operand_inserter = Operand_Inserter{ accessor_ };
     auto value = operand_inserter.insert_operand_into_accumulator(rvalue);
-    if (operand_inserter.get_pointee_size(pointer) == 8UL) {
+    if (operand_inserter.get_size_from_pointer(pointer) == 8UL) {
         if (!assembly::is_doubleword_register(value)) {
             arm64_add_asm(instructions, sxtw, x8, value);
             value = Register::x8;
@@ -430,8 +431,8 @@ void IR_Instruction_Visitor::insert_to_pointer(LValue const& pointer,
  * @brief IR Instruction Instruction::PUSH
  *
  * Call arguments are pushed in reverse order, so each is added to the front of
- * the argument stack. An argument stored in a slot before the call is loaded
- * from its slot.
+ * the argument stack. An argument stored on the stack before the call is loaded
+ * from the stack.
  *
  *  Example:
  *
@@ -449,7 +450,7 @@ void IR_Instruction_Visitor::from_push_ita(ir::Quadruple const& inst)
     auto argument = std::get<1>(inst);
     stack_frame_.argument_stack.emplace_front(
         object::lvalue_at_temporary_object_address(argument, frame));
-    stack_frame_.argument_slots.emplace_front(
+    stack_frame_.argument_locations.emplace_front(
         accessor_->stack()->is_allocated(argument) ? argument : "");
 }
 
@@ -484,8 +485,8 @@ void IR_Instruction_Visitor::from_return_ita(ir::Quadruple const& inst)
  * @brief IR Instruction Instruction::LEAVE
  *
  * The frame record is restored by a post-indexed load of the frame size,
- * which is set at the end of the function. A function returns to its
- * caller, and `main` exits with the exit syscall.
+ * which is set at the end of the function. A function returns to the
+ * calling function, and `main` exits with the exit syscall.
  *
  *  Example:
  *
@@ -540,15 +541,15 @@ void IR_Instruction_Visitor::from_label_ita(ir::Quadruple const& inst)
 /**
  * @brief IR Instruction Instruction::POP
  *
- * The call's arguments are in registers, so the argument stack and slots are
- * cleared and nothing is emitted
+ * The call's arguments are in registers, so the argument stack and stored
+ * arguments are cleared and nothing is emitted
  */
 void IR_Instruction_Visitor::from_pop_ita(
     [[maybe_unused]] ir::Quadruple const& inst)
 {
     stack_frame_.size = 0;
     stack_frame_.argument_stack.clear();
-    stack_frame_.argument_slots.clear();
+    stack_frame_.argument_locations.clear();
     if (!stack_frame_.call_stack.empty())
         stack_frame_.call_stack.pop_back();
 }
@@ -654,7 +655,7 @@ void IR_Instruction_Visitor::from_goto_ita(ir::Quadruple const& inst)
  * @brief IR Instruction Instruction::LOCL
  *
  * A pointer is a doubleword and a vector is allocated on the stack, and any
- * other local is a register or stack slot of its size
+ * other local is a register or stack address of its size
  *
  *  Example:
  *

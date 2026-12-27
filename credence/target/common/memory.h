@@ -96,10 +96,10 @@ constexpr bool is_temporary(std::string const& rvalue)
 }
 
 /**
- * @brief Check if an rvalue is an argument slot of a call, `_p1_1`
+ * @brief Check if an rvalue is a function parameter of a call, `_p1_1`
  *
- * An argument slot holds an argument before it is pushed, and is not a
- * parameter of the current function
+ * A function parameter holds an argument before it is pushed, and is a
+ * parameter of the called function, not the current function
  */
 constexpr bool is_parameter(std::string const& rvalue)
 {

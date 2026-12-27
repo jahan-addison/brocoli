@@ -67,7 +67,7 @@
  *    mov w12, w8
  *    mov w8, w12
  *    cmp w8, #10
- *    b.gt ._L6__main      // the IF is fused with its comparison
+ *    b.gt ._L6__main      // the IF is combined with its comparison
  *
  ****************************************************************************/
 
@@ -89,7 +89,7 @@
  *   x18      = platform register on Darwin, never used
  *   x19      = argc, argv scratch register
  *
- *   A local whose address is taken, vectors, and vector offsets are always
+ *   A local with its address taken, vectors, and vector offsets are always
  *   on the stack
  *
  *****************************************************************************/
@@ -103,7 +103,7 @@ namespace {
 /**
  * @brief Check if a function returns a doubleword
  *
- * A pointer, pointer parameter, or string is a doubleword
+ * Note: A pointer, pointer parameter, or string is a doubleword
  */
 bool is_doubleword_return_value(object::Function const& frame)
 {
@@ -141,9 +141,9 @@ void Invocation_Inserter::insert_stdlib_print_length(
 }
 
 /**
- * @brief Insert an lvalue's address into its pointer slot
+ * @brief Insert an lvalue's address into its pointer on the stack
  *
- * The address is stored in a doubleword frame slot, with its offset from the
+ * The address is stored as a doubleword on the stack, with its offset from the
  * top of the frame when the frame has no calls
  */
 common::Stack_Offset Unary_Operator_Inserter::from_lvalue_address_of_expression(
@@ -195,8 +195,11 @@ void Instruction_Inserter::from_ir_instructions(
  * @brief Binary operator inserter of expression operands
  *
  * The left-hand-side is loaded into the accumulator, and the operator is
- * applied with the right-hand-side. A right-hand-side temporary in the
- * accumulator is moved to the right-hand-side scratch register, w7, first.
+ * applied with the right-hand-side.
+ *
+ * A right-hand-side temporary in the accumulator is moved to the
+ * right-hand-side scratch register, w7, first.
+ *
  * An expression of two immediates is folded into one.
  *
  *  Example:
@@ -480,8 +483,8 @@ Storage Unary_Operator_Inserter::get_temporary_storage_from_temporary_expansion(
 /**
  * @brief Insert a unary expression on its operand
  *
- * An operand with a device is updated in place, such as `++x`, and a vector
- * element or literal is loaded into the accumulator first
+ * An operand with a device is updated on its device, such as `++x`, and a
+ * vector element or literal is loaded into the accumulator first
  *
  *  Example:
  *
@@ -549,8 +552,8 @@ Storage Unary_Operator_Inserter::insert_from_unary_operator_rvalue(
 /**
  * @brief Insert a unary operator instruction
  *
- * Increment and decrement are in place, `&` stores an address, and `*` stores
- * through the destination's address
+ * Increment and decrement update the operand's device, `&` stores an address,
+ * and `*` stores to the destination's address
  */
 void Unary_Operator_Inserter::insert_from_unary_operator_operands(
     std::string const& op,
@@ -636,7 +639,7 @@ void Expression_Inserter::insert_lvalue_at_temporary_object_address(
     LValue const& lvalue)
 {
     auto& frame = stack_frame_.get_stack_frame();
-    // a copy, `_t3 = _t2;`, is `_t2`'s computed value, not its expression
+    // a copy, `_t3 = _t2;`, is the value of `_t2`, not its expression
     if (frame.temporary.contains(lvalue) and
         type::is_temporary(frame.temporary.at(lvalue))) {
         auto operand_inserter = Operand_Inserter{ accessor_ };
@@ -749,7 +752,7 @@ void Expression_Inserter::insert_from_address_of_rvalue(RValue const& rvalue)
         result_ = Register::x8;
         return;
     }
-    // a local whose address is taken is on the stack
+    // a local with its address taken is on the stack
     if (accessor_->stack()->is_allocated(lvalue)) {
         auto offset = accessor_->stack()->get(lvalue).first;
         arm64_add_asm(instructions, add, x8, sp, u32_int_immediate(offset));
@@ -1126,7 +1129,7 @@ void Operand_Inserter::insert_from_binary_operands(
  * @brief Insert an expression of two immediates
  *
  * The expression is folded at compile time and moved to the accumulator, and a
- * relational result goes to the next assignment through the signal register
+ * relational result goes to the next assignment in the signal register
  */
 void Operand_Inserter::insert_from_immediate_rvalues(Immediate const& lhs,
     std::string const& op,
@@ -1168,9 +1171,9 @@ void Operand_Inserter::insert_from_immediate_rvalues(Immediate const& lhs,
 /**
  * @brief Store the last call's return value in an lvalue
  *
- * The return register is x0 or w0 by the callee's return value. A standard
- * library function returns nothing, except `getchar`, which returns its
- * character in w0.
+ * The return value of the called function is in x0 or w0. A standard library
+ * function returns nothing, except `getchar`, which returns its character in
+ * w0.
  *
  *  Example:
  *
@@ -1232,22 +1235,22 @@ void Expression_Inserter::insert_lvalue_from_return_rvalue(LValue const& lvalue)
 /**
  * @brief Insert an assignment to an lvalue
  *
- * The rvalue selects the instructions:
+ * The instructions are determined by the rvalue:
  *
- *  * A dereference, `b = *a`, loads through the pointer
+ *  * A dereference, `b = *a`, loads from the pointer's address
  *
- *  * A pointer increment, `p++`, steps over its pointee
+ *  * A pointer increment, `p++`, adds the size of the type it points to
  *
  *  * A parameter is copied from its argument register
  *
  *  * A literal is moved, or a string, float, or double is its label
  *
- *  * A binary or unary expression is computed, then stored
+ *  * A binary or unary expression is evaluated, then stored
  *
  *  * A temporary is the value in the accumulator, or the last call's return
  *    value
  *
- *  * A local is moved through the accumulator
+ *  * A local is moved with the accumulator
  *
  *  Example:
  *
@@ -1276,7 +1279,7 @@ void Operand_Inserter::insert_from_mnemonic_operand(LValue const& lhs,
             lhs, insert_operand_into_accumulator(rhs));
         return;
     }
-    // pointer increment or decrement steps over its pointee
+    // pointer increment or decrement by the size of the type it points to
     if (type::is_unary_expression(rhs) and
         (type::get_unary_operator(rhs) == "++" or
             type::get_unary_operator(rhs) == "--") and
@@ -1298,7 +1301,7 @@ void Operand_Inserter::insert_from_mnemonic_operand(LValue const& lhs,
             lhs, insert_operand_into_accumulator(rhs));
         return;
     }
-    // to a parameter, `s = 1`, through its argument register or slot
+    // to a parameter, `s = 1`, in its argument register or on the stack
     if (stack_frame_.get_stack_frame().is_parameter(lhs) and
         not type::is_dereference_expression(lhs)) {
         insert_from_accumulator_to_lvalue(
@@ -1421,7 +1424,7 @@ void Operand_Inserter::insert_from_mnemonic_operand(LValue const& lhs,
 /**
  * @brief Store the accumulator into an lvalue
  *
- * The accumulator is narrowed or sign-extended to the lvalue's size, and a
+ * The accumulator is truncated or sign-extended to the lvalue's size, and a
  * stack lvalue is stored from the stack move register after the instruction
  */
 void Operand_Inserter::insert_from_accumulator_to_lvalue(LValue const& lhs,
@@ -1443,7 +1446,7 @@ void Operand_Inserter::insert_from_accumulator_to_lvalue(LValue const& lhs,
     };
     if (frame.is_parameter(lhs)) {
         auto parameter = get_operand_storage_from_parameter(lhs);
-        // a parameter in its slot is stored from the stack move register
+        // a parameter on the stack is stored from the stack move register
         if (is_variant(common::Stack_Offset, parameter)) {
             auto size = memory::get_operand_size_from_storage(
                 parameter, accessor_->stack());
@@ -1533,12 +1536,12 @@ Storage Operand_Inserter::get_operand_storage_from_parameter(
     auto& frame = stack_frame_.get_stack_frame();
     auto index_of = frame.get_index_of_parameter(rvalue);
     credence_assert_nequal(index_of, -1);
-    // in its slot in a frame with calls
-    auto slot = fmt::format("__parameter_{}",
+    // on the stack in a frame with calls
+    auto location = fmt::format("__parameter_{}",
         type::get_unary_rvalue_reference(
             frame.parameters.at(static_cast<std::size_t>(index_of))));
-    if (accessor_->stack()->is_allocated(slot))
-        return accessor_->stack()->get(slot).first;
+    if (accessor_->stack()->is_allocated(location))
+        return accessor_->stack()->get(location).first;
     // the argc and argv special cases
     if (frame.symbol == "main") {
         if (index_of == 0) {
@@ -1664,11 +1667,11 @@ Storage Operand_Inserter::get_operand_storage_from_rvalue_no_instructions(
 /**
  * @brief Get an expression operand's storage, an immediate or register
  *
- *  * A temporary is in the accumulator once computed, or in its stack slot
+ *  * A temporary is in the accumulator once evaluated, or on the stack
  *
  *  * A parameter is in its argument register
  *
- *  * A dereference, `*p`, loads through the pointer
+ *  * A dereference, `*p`, loads from the pointer's address
  *
  *  * A stack lvalue loads into the stack move register
  */
@@ -1707,10 +1710,10 @@ Storage Operand_Inserter::get_operand_storage_from_expression_operand(
             type::get_unary_rvalue_reference(rvalue));
         auto address = assembly::get_doubleword_register_from_word(
             std::get<Register>(pointer));
-        auto value =
-            get_pointee_size(type::get_unary_rvalue_reference(rvalue)) == 8UL
-                ? Register::x10
-                : Register::w10;
+        auto value = get_size_from_pointer(
+                         type::get_unary_rvalue_reference(rvalue)) == 8UL
+                         ? Register::x10
+                         : Register::w10;
         arm64_add_asm(instructions,
             ldr,
             value,
@@ -1773,8 +1776,8 @@ bool Operand_Inserter::is_local_vector_offset(RValue const& rvalue)
 /**
  * @brief Get a stack vector element's offset
  *
- * The address accessor flags the next instruction as a vector store, so
- * an element that's read is addressed here instead
+ * The address accessor sets `flags::Vector_Storage` on the next instruction,
+ * so an element that's read is addressed here instead
  */
 Storage Operand_Inserter::get_operand_storage_from_local_vector_offset(
     RValue const& rvalue)
@@ -1815,11 +1818,11 @@ Register Operand_Inserter::insert_operand_into_accumulator(RValue const& rvalue)
 }
 
 /**
- * @brief Get the size of a pointer's pointee
+ * @brief Get the size of the type a pointer points to
  *
  * A parameter, or a pointer to a parameter, points to a word
  */
-Size Operand_Inserter::get_pointee_size(LValue const& pointer)
+Size Operand_Inserter::get_size_from_pointer(LValue const& pointer)
 {
     auto& frame = stack_frame_.get_stack_frame();
     auto& table = accessor_->ir().get_table();
@@ -1831,9 +1834,9 @@ Size Operand_Inserter::get_pointee_size(LValue const& pointer)
 }
 
 /**
- * @brief Get the byte size a pointer increment steps over
+ * @brief Get the byte size of a pointer increment
  *
- * The elements of a vector on the stack are in 8 byte slots
+ * The elements of a vector on the stack are each 8 bytes
  */
 Size Operand_Inserter::get_pointer_stride(LValue const& pointer)
 {
@@ -1844,14 +1847,14 @@ Size Operand_Inserter::get_pointer_stride(LValue const& pointer)
         if (is_local_vector_offset(target))
             return 8UL;
     }
-    return get_pointee_size(pointer);
+    return get_size_from_pointer(pointer);
 }
 
 /**
  * @brief Resolve the storage device of each argument to the next call
  *
  * Each argument's device is resolved before any argument is loaded, and a
- * global in x6 or a parameter in an argument register is stored in a slot
+ * global in x6 or a parameter in an argument register is stored on the stack
  * first, since a load overwrites its register. The last call's return value is
  * in x0 or w0.
  */
@@ -1865,10 +1868,10 @@ Invocation_Inserter::get_operands_storage_from_argument_stack()
     for (std::size_t index = 0; index < stack_frame_.argument_stack.size();
         index++) {
         auto const& rvalue = stack_frame_.argument_stack.at(index);
-        if (index < stack_frame_.argument_slots.size() and
-            not stack_frame_.argument_slots.at(index).empty()) {
+        if (index < stack_frame_.argument_locations.size() and
+            not stack_frame_.argument_locations.at(index).empty()) {
             arguments.emplace_back(accessor_->stack()
-                    ->get(stack_frame_.argument_slots.at(index))
+                    ->get(stack_frame_.argument_locations.at(index))
                     .first);
             continue;
         }
@@ -1944,10 +1947,11 @@ bool Invocation_Inserter::is_global_argument(RValue const& rvalue)
 }
 
 /**
- * @brief Store a global argument in an argument slot
+ * @brief Store a global argument on the stack
  *
  * A global is addressed from its page in x6, and call arguments are loaded
- * after all are resolved, so each global is stored in a separate slot
+ * after all are resolved, so each global is stored in a separate stack
+ * location
  *
  *  Example:
  *
@@ -1991,19 +1995,19 @@ common::Stack_Offset Invocation_Inserter::insert_global_argument_to_stack(
         ldr,
         value,
         direct_immediate(fmt::format("[x6, #{}]", offset)));
-    // the `_p` prefix is an argument slot, which is a buffer when it is a
-    // doubleword, and a slot keeps its size across calls
-    auto slot = fmt::format("_p_global_{}_{}",
+    // the `_p` prefix is a function parameter, a buffer when it is a
+    // doubleword, and its size is kept across calls
+    auto location = fmt::format("_p_global_{}_{}",
         assembly::get_size_from_operand_size(size),
         ++global_argument_index);
-    accessor_->stack()->set_address_from_size(slot, size);
-    auto slot_offset = accessor_->stack()->get(slot).first;
-    arm64_add_asm(instructions, str, value, slot_offset);
-    return slot_offset;
+    accessor_->stack()->set_address_from_size(location, size);
+    auto location_offset = accessor_->stack()->get(location).first;
+    arm64_add_asm(instructions, str, value, location_offset);
+    return location_offset;
 }
 
 /**
- * @brief Store a parameter argument in an argument slot
+ * @brief Store a parameter argument on the stack
  *
  * A parameter is in its argument register, which an earlier argument of
  * the call may be loaded into, so a parameter in an argument register is
@@ -2037,19 +2041,19 @@ Storage Invocation_Inserter::insert_parameter_argument_to_stack(
     auto size = assembly::is_doubleword_register(value)
                     ? Operand_Size::Doubleword
                     : Operand_Size::Word;
-    auto slot = fmt::format("_p_parameter_{}_{}",
+    auto location = fmt::format("_p_parameter_{}_{}",
         assembly::get_size_from_operand_size(size),
         ++global_argument_index);
-    accessor_->stack()->set_address_from_size(slot, size);
-    auto slot_offset = accessor_->stack()->get(slot).first;
-    arm64_add_asm(instructions, str, value, slot_offset);
-    return slot_offset;
+    accessor_->stack()->set_address_from_size(location, size);
+    auto location_offset = accessor_->stack()->get(location).first;
+    arm64_add_asm(instructions, str, value, location_offset);
+    return location_offset;
 }
 
 /**
  * @brief Insert a syscall
  *
- * The buffer length of a `read(2)` is cached for a later `print`
+ * The buffer length of a `read(2)` is saved for a later `print`
  */
 void Invocation_Inserter::insert_from_syscall_function(std::string_view routine,
     Instructions& instructions)

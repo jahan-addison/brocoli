@@ -27,7 +27,7 @@ class Vector;
 /****************************************************************************
  * x86-64 Stack
  *
- * The stack slots of a function's frame, as offsets below rbp. The stack
+ * A push-down stack of a function's frame, as offsets below rbp. The stack
  * grows down, and the frame size keeps rsp 16-byte aligned at each call, as
  * the System V ABI requires.
  *
@@ -56,11 +56,11 @@ class Vector;
 namespace credence::target::x86_64::assembly {
 
 /**
- * @brief The stack slots of the function under translation
+ * @brief Push-down stack of the function under translation
  *
  * Each lvalue on the stack has an offset below rbp and an operand size. An
- * offset is the bottom of its slot, so each allocation is below the last.
- * The implementation is a pimpl to improve build times.
+ * offset is the bottom of its address, so each allocation is below the last.
+ * Uses the PIMPL to improve build times.
  */
 class Stack : public common::detail::base_stack_pointer
 {

@@ -97,7 +97,7 @@ class Memory_Accessor
 
 /**
  * @brief Storage device layer below the address, where each target decides if a
- * local is a register or a stack slot, reset at each `BeginFunc`
+ * local is a register or a stack address, reset at each `BeginFunc`
  *
  *  Example:
  *
@@ -150,7 +150,7 @@ using Memory_Access = std::shared_ptr<Accessor>;
  *    it, such as a syscall result. Taking it resets it to the target's empty
  *    register
  *
- *  * the held temporary, and its register after the instruction that computes
+ *  * the held temporary, and its register after the instruction that evaluates
  *    it, valid until the next instruction
  *
  *  * the relational jump, set when a relational expression inserted the next
@@ -219,7 +219,7 @@ class Instruction_State
  *
  * A buffer argument to a library call or syscall, such as a `print` or
  * `write(2)` string, has its length passed in a register, known at compile time
- * from the object table. The last `read(2)` length is cached for the buffer it
+ * from the object table. The last `read(2)` length is saved for the buffer it
  * filled.
  *
  * String, float, and double literals are emitted once in the data section,
@@ -348,7 +348,7 @@ struct Instruction_Accessor
  * @brief Global vector element offset and size
  *
  * A global vector is in the data section, so an element is the vector's address
- * plus its offset. The index is an integer literal or a local whose value is
+ * plus its offset. The index is an integer literal or a local with a value
  * known at compile time, and an index out of range is a compile-time error.
  *
  *  Example:

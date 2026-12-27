@@ -27,8 +27,8 @@ class Vector;
 /****************************************************************************
  * ARM64 Stack
  *
- * The stack slots of a function's frame, as offsets from the stack pointer.
- * The frame record, x29 and x30, is at the bottom of the frame, each slot is
+ * A push-down stack of a function's frame, as offsets from the stack pointer.
+ * The frame record, x29 and x30, is at the bottom of the frame, each address is
  * aligned to its size above it, and the frame size is aligned up to 16
  * bytes.
  *
@@ -57,12 +57,11 @@ class Vector;
 namespace credence::target::arm64::assembly {
 
 /**
- * @brief The stack slots of the function under translation
+ * @brief Push-down stack of the function under translation
  *
  * Each lvalue on the stack has an offset from the stack pointer and an
- * operand size. The allocation of each function is recorded at its end, for
- * its prologue and epilogue. The implementation is a pimpl to improve build
- * times.
+ * operand size, and the allocation of each function is saved at its end for
+ * its prologue and epilogue. Uses the PIMPL to improve build times.
  */
 class Stack : public common::detail::base_stack_pointer
 {

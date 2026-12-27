@@ -95,7 +95,7 @@
  *   x18      = platform register on Darwin, never used
  *   x19      = argc, argv scratch register
  *
- *   A local whose address is taken, vectors, and vector offsets are always
+ *   A local with its address taken, vectors, and vector offsets are always
  *   on the stack
  *
  *****************************************************************************/
@@ -270,7 +270,7 @@ void Data_Emitter::set_data_doubles()
  * @brief Set each global in the data section
  *
  * A global is a vector, and a global with one value, `counter 5;`, is aligned
- * to its type. Each element's offset is recorded for its loads and stores.
+ * to its type. Each element's offset is saved for its loads and stores.
  */
 void Data_Emitter::set_data_globals()
 {
@@ -307,7 +307,7 @@ void Data_Emitter::set_data_globals()
 /**
  * @brief Emit the data section
  *
- * On Darwin the strings are in the cstring section and the globals in the
+ * Note: On Darwin the strings are in the cstring section and the globals in the
  * data section
  */
 void Data_Emitter::emit_data_section(std::ostream& os)
@@ -463,8 +463,8 @@ std::string Storage_Emitter::get_storage_device_as_string(
  * @brief Resolve an operand that depends on the frame size
  *
  * A function's frame size is known after it is translated, so an operand
- * flagged during insertion is replaced here, such as the frame record's
- * pre-indexed store
+ * with a `flag` set during insertion is replaced here, such as the frame
+ * record's pre-indexed store
  *
  *  Example:
  *
@@ -667,7 +667,7 @@ void Text_Emitter::emit_assembly_label(std::ostream& os,
 }
 
 /**
- * @brief Emit a store to a stack vector element, through x15
+ * @brief Emit a store to a stack vector element with x15
  *
  * A page relative address is stored after the `add` that computes it
  */

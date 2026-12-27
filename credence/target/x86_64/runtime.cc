@@ -170,7 +170,7 @@ void Library_Call_Inserter::
 /**
  * @brief Get the System V argument registers, quadword and doubleword
  *
- * Each list is in reverse, so the next argument register is at its back
+ * Each list is in reverse, so that you pop off the next available register
  */
 std::pair<memory::registers::general_purpose,
     memory::registers::general_purpose>

@@ -51,7 +51,7 @@
  *   x18      = platform register on Darwin, never used
  *   x19      = argc, argv scratch register
  *
- *   A local whose address is taken, vectors, and vector offsets are always
+ *   A local with its address taken, vectors, and vector offsets are always
  *   on the stack
  *
  *****************************************************************************/
@@ -73,7 +73,7 @@ namespace m = matchit;
 /**
  * @brief Get the doubleword, word, float, and double argument registers
  *
- * Each list is in reverse, so the next argument register is at its back
+ * Each list is in reverse, so that you pop off the next available register
  */
 std::tuple<std::deque<Register>,
     std::deque<Register>,
@@ -122,7 +122,7 @@ get_available_argument_register()
 
 /**
  * The directive constructors of the data section. A string, float, or
- * double literal has a label from the counter of literal labels.
+ * double literal has a label using the counter of literal labels.
  *
  *  Example:
  *

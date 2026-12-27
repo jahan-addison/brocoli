@@ -143,8 +143,9 @@ Table_Accessor::~Table_Accessor() = default;
 /**
  * @brief Get the size of the last call's return value
  *
- * A function that returns its parameter returns the caller's argument, so the
- * size is the caller's local, or its pointee when it is a pointer
+ * A function that returns its parameter returns the argument of the calling
+ * function, so the size is its local, or the size of the type it points to
+ * when it is a pointer
  *
  *  Example:
  *
@@ -187,8 +188,8 @@ Size Buffer_Accessor::get_size_of_return_string(Stack_Frame const& stack_frame)
 /**
  * @brief Get the size of a local's value
  *
- * A pointer is its pointee's size, and a local assigned a call's return value,
- * `RET`, is the size the callee returns
+ * A pointer is the size of the type it points to, and a local assigned a
+ * call's return value, `RET`, is the size the called function returns
  */
 Size Buffer_Accessor::get_size_in_local_address(LValue const& lvalue,
     Stack_Frame const& stack_frame)
@@ -327,7 +328,7 @@ void Buffer_Accessor::set_buffer_size_from_syscall(std::string_view routine,
 }
 
 /**
- * @brief Check if a `read(2)` length is cached
+ * @brief Check if a `read(2)` length is saved
  *
  * When it is, the next buffer's size is read_bytes(), and otherwise it is from
  * the object table
@@ -338,7 +339,7 @@ bool Buffer_Accessor::has_read_bytes()
 }
 
 /**
- * @brief Take the cached `read(2)` length, which clears it
+ * @brief Take the saved `read(2)` length, which clears it
  */
 std::size_t Buffer_Accessor::read_bytes()
 {
@@ -430,8 +431,8 @@ bool Table_Accessor::is_ir_instruction_temporary()
 /**
  * @brief Get the last local assigned at or before an IR instruction
  *
- * Temporaries (`_t`) and argument slots (`_p`) are skipped, so the lvalue is
- * a local of the source program
+ * Temporaries (`_t`) and function parameters (`_p`) are skipped, so the lvalue
+ * is a local of the source program
  *
  *  Example:
  *
@@ -469,7 +470,7 @@ std::string Table_Accessor::get_ir_instruction_lvalue()
 /**
  * @brief Check if the last IR instruction is an assignment to a local
  *
- * An assignment is a MOV whose lvalue is not a temporary
+ * An assignment is a MOV with an lvalue that is not a temporary
  */
 bool Table_Accessor::last_ir_instruction_is_assignment()
 {

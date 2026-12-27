@@ -114,7 +114,8 @@ class IR_Instruction_Visitor final : public ir::IR_Visitor
 
   private:
     bool is_temporary_used_after_next_instruction(LValue const& temporary);
-    void insert_temporary_to_stack(LValue const& temporary, LValue const& slot);
+    void insert_temporary_to_stack(LValue const& temporary,
+        LValue const& location);
 
   private:
     // the held temporary before the instruction under visit

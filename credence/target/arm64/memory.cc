@@ -39,8 +39,9 @@
  * ARM64 Memory Accessor
  *
  * The Memory_Accessor of the ARM64 target, and the device of each local:
- * a register in a frame with no calls, or a stack slot. A local whose
- * address is taken is always on the stack, since a register has no address.
+ * a register in a frame with no calls, or an address on the stack. A local
+ * with its address taken is always on the stack, since a register has no
+ * address.
  *
  *  Example:
  *
@@ -80,7 +81,7 @@
  *   x18      = platform register on Darwin, never used
  *   x19      = argc, argv scratch register
  *
- *   A local whose address is taken, vectors, and vector offsets are always
+ *   A local with its address taken, vectors, and vector offsets are always
  *   on the stack
  *
  *****************************************************************************/
@@ -114,8 +115,8 @@ Register get_scratch_register(assembly::Operand_Size size)
 /**
  * @brief Get the operand size of a storage device
  *
- * A stack offset is its slot's size, an immediate its type's size, and a
- * register its width. A page relative address is a doubleword.
+ * A stack offset is the size at its address, an immediate its type's size, and
+ * a register its width. A page relative address is a doubleword.
  */
 assembly::Operand_Size get_operand_size_from_storage(Storage const& storage,
     memory::Stack_Pointer& stack)
@@ -167,7 +168,7 @@ bool is_doubleword_storage_size(assembly::Storage const& storage,
 /**
  * @brief Get the accumulator for a value, or the second operand register
  *
- * A value computed for the next instruction's temporary, when it is not an
+ * A value evaluated for the next instruction's temporary, when it is not an
  * assignment's operand, is a binary expression's second operand, so it is in w6
  * or x6
  */
@@ -200,8 +201,8 @@ namespace detail {
  * @brief Get the accumulator register for a size
  *
  * A byte or halfword is in a word register, since ARM64 has no narrower
- * general purpose registers. A signal register is returned once in place
- * of the accumulator.
+ * general purpose registers. A signal register is returned once instead of
+ * the accumulator.
  */
 Register Accumulator_Accessor::get_accumulator_register_from_size(
     assembly::Operand_Size size)
@@ -371,9 +372,9 @@ assembly::Storage Register_Accessor::get_available_register(
 }
 
 /**
- * @brief Allocate a register or stack slot for an lvalue of a size
+ * @brief Allocate a register or stack address for an lvalue of a size
  *
- * A char is a word, since a local always loads and stores through a word or
+ * A char is a word, since a local always loads and stores with a word or
  * doubleword register. A word or doubleword is on the stack when the frame
  * makes a call, no local register is left, or its address is taken.
  */
@@ -389,7 +390,7 @@ void Device_Accessor::insert_lvalue_to_device(LValue const& lvalue,
         case assembly::Operand_Size::Empty:
             stack_->set_address_from_size(lvalue, size);
             break;
-        // a char loads and stores through a word register
+        // a char loads and stores with a word register
         case assembly::Operand_Size::Byte:
         case assembly::Operand_Size::Halfword:
             size = assembly::Operand_Size::Word;
@@ -408,7 +409,7 @@ void Device_Accessor::insert_lvalue_to_device(LValue const& lvalue,
 }
 
 /**
- * @brief Allocate a register or stack slot for an lvalue of its type
+ * @brief Allocate a register or stack address for an lvalue of its type
  *
  * The size is the lvalue's value size in the object table
  */
@@ -462,7 +463,7 @@ bool Device_Accessor::is_address_taken(LValue const& lvalue)
 }
 
 /**
- * @brief Check if an lvalue has a register or stack slot
+ * @brief Check if an lvalue has a register or stack address
  */
 bool Device_Accessor::is_lvalue_allocated_in_memory(LValue const& lvalue)
 {

@@ -196,7 +196,7 @@ using Flag_Accessor = common::Flag_Accessor;
 /**
  * @brief x86-64 accumulator register, al, ax, eax, or rax
  *
- * A signal register set by an inserter is returned once in place of the
+ * A signal register set by an inserter is returned once instead of the
  * accumulator, and the signal register is eax when it is not set
  */
 struct Accumulator_Accessor : public X8664_Accumulator_Accessor
@@ -327,7 +327,7 @@ struct Register_Accessor : public X8664_Register_Accessor
 /**
  * @brief Storage device of each local in the function
  *
- * Every x86-64 local is a stack slot below rbp, where a pointer is an aligned
+ * Every x86-64 local is on the stack below rbp, where a pointer is an aligned
  * quadword and any other local is its type's size. The devices are reset at
  * each `BeginFunc`
  *

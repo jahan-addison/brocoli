@@ -202,8 +202,9 @@ struct Arithemtic_Operator_Inserter
  * @brief Translate a temporary's binary expression
  *
  * The left-hand-side is loaded into the accumulator and the right-hand-side
- * is its operand, and an expression of two immediates is folded into one
- * immediate
+ * is its operand.
+ *
+ * An expression of two immediates is folded into one immediate.
  *
  *  Example:
  *
