@@ -14,14 +14,14 @@
 #include "memory.h"
 
 #include "assembly.h"                        // for Register, is_immediate_...
-#include "credence/target/common/flags.h"    // for Flag_Accessor, Instruct...
-#include "credence/target/common/memory.h"   // for is_vector_offset
-#include "credence/target/common/types.h"    // for Stack_Offset
 #include "stack.h"                           // for Stack
 #include <credence/error.h>                  // for throw_compiletime_error
 #include <credence/object/table.h>           // for Object, LValue, RValue
 #include <credence/symbol.h>                 // for Symbol_Table
 #include <credence/target/common/assembly.h> // for make_direct_immediate
+#include <credence/target/common/flags.h>    // for Flag_Accessor, Instruct...
+#include <credence/target/common/memory.h>   // for is_vector_offset
+#include <credence/target/common/types.h>    // for Stack_Offset
 #include <credence/types.h>                  // for from_decay_offset, from...
 #include <credence/util.h>                   // for is_numeric, overload
 #include <deque>                             // for deque

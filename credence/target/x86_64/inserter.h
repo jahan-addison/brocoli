@@ -13,19 +13,20 @@
 
 #pragma once
 
-#include "assembly.h"                           // for Assignment_Operands
-#include "credence/ir/ita.h"                    // for Instructions
-#include "credence/types.h"                     // for get_typed_rvalue_...
+#include "assembly.h"                           // for Binary_Operands, Ope...
 #include "memory.h"                             // for Memory_Accessor, Sto...
-#include "visitor.h"                            // for IR_Instruction_Visitor
-#include <credence/object/table.h>              // for RValue, LValue, Func...
+#include <credence/ir/instruction.h>            // for Instructions
+#include <credence/object/frame.h>              // for Function
 #include <credence/target/common/inserter.h>    // for Arithemtic_Operator_...
 #include <credence/target/common/stack_frame.h> // for Locals
+#include <credence/target/common/types.h>       // for Stack_Offset
+#include <credence/target/x86_64/generator.h>   // for Instruction_Pair
+#include <credence/types.h>                     // for RValue, LValue, Type...
 #include <deque>                                // for deque
 #include <optional>                             // for optional
-#include <string>                               // for basic_string, string
+#include <string>                               // for string, basic_string
 #include <string_view>                          // for string_view
-#include <utility>                              // for make_pair, move
+#include <utility>                              // for move, make_pair
 
 /****************************************************************************
  * x86-64 Instruction Inserters

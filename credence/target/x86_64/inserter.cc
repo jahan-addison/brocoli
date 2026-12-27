@@ -14,22 +14,22 @@
 #include "inserter.h"
 
 #include "assembly.h"                           // for inserter, Mnemonic
-#include "credence/error.h"                     // for credence_assert, thr...
-#include "credence/library.h"                   // for get_library_function
-#include "credence/target/common/accessor.h"    // for Buffer_Accessor
-#include "credence/target/common/assembly.h"    // for direct_immediate
-#include "credence/target/common/memory.h"      // for is_temporary, is_imm...
-#include "credence/target/common/runtime.h"     // for is_stdlib_function
-#include "credence/target/common/types.h"       // for Immediate, Table_Poi...
-#include "credence/util.h"                      // for is_variant, sv, __so...
 #include "memory.h"                             // for Memory_Accessor, Ins...
 #include "runtime.h"                            // for Library_Call_Inserter
 #include "stack.h"                              // for Stack
 #include "syscall.h"                            // for syscall_arguments_t
 #include "visitor.h"                            // for IR_Instruction_Visitor
+#include <credence/error.h>                     // for credence_assert, thr...
+#include <credence/library.h>                   // for get_library_function
 #include <credence/object/table.h>              // for RValue, Function
+#include <credence/target/common/accessor.h>    // for Buffer_Accessor
+#include <credence/target/common/assembly.h>    // for direct_immediate
 #include <credence/target/common/flags.h>       // for Instruction_Flag
+#include <credence/target/common/memory.h>      // for is_temporary, is_imm...
+#include <credence/target/common/runtime.h>     // for is_stdlib_function
 #include <credence/target/common/stack_frame.h> // for Stack_Frame, Locals
+#include <credence/target/common/types.h>       // for Immediate, Table_Poi...
+#include <credence/util.h>                      // for is_variant, sv, __so...
 #include <cstddef>                              // for size_t
 #include <fmt/format.h>                         // for format
 #include <matchit.h>                            // for App, pattern, app

@@ -13,14 +13,12 @@
 
 #pragma once
 
-#include "stack_frame.h"
-#include "types.h"
-
-#include <credence/types.h>
-#include <credence/util.h>
-#include <cstdint>
-#include <memory>
-#include <string>
+#include <credence/types.h> // for is_temporary, is_typed_rvalue
+#include <credence/util.h>  // for contains
+#include <cstddef>          // for size_t
+#include <cstdint>          // for uint8_t
+#include <string>           // for basic_string, string
+#include <string_view>      // for basic_string_view
 
 /****************************************************************************
  * Memory Utilities

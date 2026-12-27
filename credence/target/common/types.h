@@ -13,17 +13,18 @@
 
 #pragma once
 
-#include <credence/object/table.h>
-#include <credence/types.h>
-
-#include <concepts>
-#include <deque>
-#include <functional>
-#include <memory>
-#include <tuple>
-#include <type_traits>
-#include <utility>
-#include <variant>
+#include <concepts>                // for same_as, derived_from
+#include <credence/object/table.h> // for Object_Table
+#include <credence/types.h>        // for LValue, Label, RValue, Size, Type
+#include <cstddef>                 // for size_t
+#include <deque>                   // for deque
+#include <functional>              // for function
+#include <memory>                  // for shared_ptr, unique_ptr
+#include <string>                  // for string
+#include <tuple>                   // for tuple
+#include <type_traits>             // for false_type, true_type, is_convert...
+#include <utility>                 // for pair
+#include <variant>                 // for variant, monostate
 
 /****************************************************************************
  * Common Types
@@ -105,6 +106,7 @@ struct base_stack_pointer
 
   private:
     struct impl;
+
     std::unique_ptr<impl> pimpl;
 };
 

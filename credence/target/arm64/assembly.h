@@ -13,26 +13,24 @@
 
 #pragma once
 
-#include <credence/object/table.h>           // for Size, Type, Label
 #include <credence/target/common/assembly.h> // for COMMON_REGISTER_OSTREAM
-#include <credence/target/common/types.h>    // for Label, Assignment_Operands_T
-#include <credence/types.h>                  // for RValue, get_type_from_r...
-#include <credence/util.h>                   // for STRINGIFY, range_contains
+#include <credence/target/common/types.h>    // for Label, Stack_Offset
+#include <credence/types.h>                  // for RValue, Type, Size, Label
+#include <credence/util.h>                   // for STRINGIFY, is_variant
 #include <cstddef>                           // for size_t
 #include <cstdint>                           // for uint8_t
 #include <deque>                             // for deque
-#include <fmt/compile.h>                     // for operator""_cf
+#include <fmt/compile.h>                     // for format, operator""_cf
 #include <fmt/format.h>                      // for format
 #include <initializer_list>                  // for initializer_list
-#include <matchit.h>                         // for pattern, PatternHelper
-#include <ostream>                           // for basic_ostream, operator<<
-#include <sstream>                           // for ostream
+#include <matchit.h>                         // for PatternPair, pattern, Or
+#include <sstream>                           // for basic_ostream, operator<<
 #include <string>                            // for basic_string, char_traits
-#include <string_view>                       // for basic_string_view, stri...
-#include <tuple>                             // for get
+#include <string_view>                       // for basic_string_view, oper...
+#include <tuple>                             // for tuple
 #include <type_traits>                       // for underlying_type_t
 #include <utility>                           // for pair
-#include <variant>                           // for variant, monostate, get
+#include <variant>                           // for variant, get, monostate
 
 /****************************************************************************
  * ARM64 Assembly

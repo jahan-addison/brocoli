@@ -14,7 +14,6 @@
 #include "generator.h"
 
 #include "assembly.h"                        // for newline, operator<<
-#include "credence/target/common/flags.h"    // for Instruction_Flag, flags
 #include "inserter.h"                        // for Instruction_Inserter
 #include "memory.h"                          // for Memory_Accessor, Addres...
 #include "stack.h"                           // for Stack
@@ -25,6 +24,7 @@
 #include <credence/symbol.h>                 // for Symbol_Table
 #include <credence/target/common/accessor.h> // for Buffer_Accessor
 #include <credence/target/common/assembly.h> // for get_storage_as_string
+#include <credence/target/common/flags.h>    // for Instruction_Flag, flags
 #include <credence/target/common/memory.h>   // for Operand_Type
 #include <credence/target/common/runtime.h>  // for get_library_symbols
 #include <credence/types.h>                  // for get_value_from_rvalue_d...

@@ -14,21 +14,21 @@
 #include "visitor.h"
 
 #include "assembly.h"                        // for Register, Mnemonic, x86...
-#include "credence/error.h"                  // for credence_assert
-#include "credence/map.h"                    // for Ordered_Map
-#include "credence/symbol.h"                 // for Symbol_Table
-#include "credence/target/common/assembly.h" // for u32_int_immediate, Arch...
-#include "credence/target/common/flags.h"    // for Instruction_Flag
-#include "credence/target/common/memory.h"   // for is_parameter
-#include "credence/target/common/types.h"    // for Table_Pointer
-#include "credence/types.h"                  // for from_lvalue_offset, get...
 #include "inserter.h"                        // for Expression_Inserter
 #include "memory.h"                          // for Memory_Accessor, Instru...
 #include "stack.h"                           // for Stack
 #include "syscall.h"                         // for syscall
 #include <algorithm>                         // for any_of
+#include <credence/error.h>                  // for credence_assert
+#include <credence/map.h>                    // for Ordered_Map
 #include <credence/object/table.h>           // for Object, Function, Label
+#include <credence/symbol.h>                 // for Symbol_Table
+#include <credence/target/common/assembly.h> // for u32_int_immediate, Arch...
+#include <credence/target/common/flags.h>    // for Instruction_Flag
+#include <credence/target/common/memory.h>   // for is_parameter
 #include <credence/target/common/runtime.h>  // for is_stdlib_function, is_...
+#include <credence/target/common/types.h>    // for Table_Pointer
+#include <credence/types.h>                  // for from_lvalue_offset, get...
 #include <deque>                             // for deque
 #include <matchit.h>                         // for App, Wildcard, Ds, app
 #include <ranges>                            // for split

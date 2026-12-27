@@ -14,15 +14,16 @@
 #pragma once
 
 #include "assembly.h"                     // for Mnemonic, arm_mn, Directives
-#include "memory.h"                       // for Memory_Access, Mnemonic
+#include "memory.h"                       // for Memory_Access, Storage
 #include "stack.h"                        // for Stack
-#include <credence/ir/ita.h>              // for Instructions
-#include <credence/object/table.h>        // for Label, Object, RValue
+#include <credence/ir/instruction.h>      // for Instructions
 #include <credence/target/common/flags.h> // for flags
+#include <credence/types.h>               // for Label, RValue
 #include <credence/util.h>                // for AST_Node, CREDENCE_PRIVATE...
 #include <cstddef>                        // for size_t
 #include <cstdint>                        // for uint8_t
 #include <deque>                          // for deque
+#include <memory>                         // for shared_ptr
 #include <ostream>                        // for ostream
 #include <string>                         // for basic_string, string
 #include <utility>                        // for move
@@ -118,8 +119,6 @@ void emit_arm64_alignment_directive(std::ostream& os,
 
 void insert_arm64_alignment_directive(assembly::Directives& instructions,
     std::size_t align = 3);
-
-class Assembly_Emitter;
 
 /**
  * @brief Emit an instruction's operands

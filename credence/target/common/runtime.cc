@@ -14,7 +14,6 @@
 #include "runtime.h"
 
 #include "assembly.h"         // for get_os_type, Arch_Type
-#include "easyjson.h"         // for JSON, object
 #include "stack_frame.h"      // for Stack_Frame
 #include "syscall.h"          // for get_platform_syscall_symbols
 #include "types.h"            // for Label
@@ -25,6 +24,7 @@
 #include <credence/object/table.h> // for Function
 #include <credence/types.h>        // for Label
 #include <credence/util.h>         // for AST_Node, AST
+#include <easyjson.h>              // for JSON, object
 #include <iterator>                // for back_inserter
 #include <source_location>         // for source_location
 #include <string>                  // for basic_string, string, operator==

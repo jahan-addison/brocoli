@@ -13,11 +13,13 @@
 
 #pragma once
 
-#include <credence/ir/instruction.h> // for Instructions_PTR
-#include <credence/object/table.h>
-#include <memory>
-#include <string>
-#include <utility>
+#include <credence/object/frame.h> // for Function
+#include <credence/object/table.h> // for Object_Table
+#include <credence/types.h>        // for Stack
+#include <cstddef>                 // for size_t
+#include <memory>                  // for shared_ptr
+#include <string>                  // for basic_string, string
+#include <utility>                 // for move
 
 /****************************************************************************
  * Stack Frame

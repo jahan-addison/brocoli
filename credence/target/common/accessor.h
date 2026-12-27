@@ -13,21 +13,27 @@
 
 #pragma once
 
-#include "stack_frame.h" // for Locals
-#include "types.h"       // for RValue, LValue, Stack_Pointer, Table...
-#include <concepts>      // for derived_from, same_as
-#include <credence/object/table.h> // for Object, get_rvalue_at_lvalue_object_...
-#include <credence/symbol.h>       // for Symbol_Table
-#include <credence/types.h> // for from_lvalue_offset, get_rvalue_data_...
-#include <credence/util.h>  // for overload, PURE
-#include <cstddef>          // for size_t
-#include <deque>            // for deque
-#include <memory>           // for shared_ptr, unique_ptr
-#include <optional>         // for optional
-#include <string>           // for basic_string, char_traits, string
-#include <string_view>      // for basic_string_view, operator==, strin...
-#include <utility>          // for pair, exchange
-#include <variant>          // for monostate, visit
+#include "stack_frame.h"             // for Stack_Frame, Locals
+#include "types.h"                   // for RValue, LValue, Table_Pointer
+#include <concepts>                  // for derived_from, same_as
+#include <credence/ir/instruction.h> // for Instructions, Instructions_PTR
+#include <credence/map.h>            // for Ordered_Map
+#include <credence/object/table.h>   // for Object_Table
+#include <credence/object/vector.h>  // for Vector
+#include <credence/types.h>          // for from_lvalue_offset, get_type_fr...
+#include <credence/util.h>           // for PURE, overload
+#include <cstddef>                   // for size_t
+#include <deque>                     // for deque
+#include <memory>                    // for unique_ptr, shared_ptr
+#include <optional>                  // for optional
+#include <string>                    // for basic_string, char_traits
+#include <string_view>               // for basic_string_view, string_view
+#include <utility>                   // for pair, exchange
+#include <variant>                   // for monostate, visit
+
+namespace credence::object {
+class Function;
+} // namespace credence::object
 
 namespace credence::target::common {
 struct Flag_Accessor;
@@ -85,6 +91,7 @@ class Memory_Accessor
 
   private:
     struct impl;
+
     std::unique_ptr<impl> pimpl;
 };
 
@@ -135,9 +142,6 @@ concept Memory_Accessor_T =
 
 template<Memory_Accessor_T Accessor>
 using Memory_Access = std::shared_ptr<Accessor>;
-
-template<Enum_T Registers, Stack_T Stack, Pair_T Address_Result>
-class Address_Accessor;
 
 /**
  * @brief State an inserter passes to a later IR instruction
@@ -274,6 +278,7 @@ class Buffer_Accessor
 
   private:
     struct impl;
+
     std::unique_ptr<impl> pimpl;
 };
 
@@ -311,6 +316,7 @@ struct Table_Accessor
 
   private:
     struct impl;
+
     std::unique_ptr<impl> pimpl;
 };
 

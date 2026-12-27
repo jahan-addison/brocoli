@@ -13,14 +13,15 @@
 
 #pragma once
 
-#include "assembly.h"                     // for Operand_Size, Storage, Dir...
+#include "assembly.h"                     // for Operand_Size, Directives
 #include "memory.h"                       // for Memory_Access, Operand_Size
 #include "stack.h"                        // for Stack
-#include <credence/ir/ita.h>              // for Instructions
-#include <credence/object/table.h>        // for Label, Object, RValue
+#include <credence/ir/instruction.h>      // for Instructions
 #include <credence/target/common/flags.h> // for flags
+#include <credence/types.h>               // for Label, RValue
 #include <credence/util.h>                // for AST_Node, CREDENCE_PRIVATE...
 #include <cstddef>                        // for size_t
+#include <memory>                         // for shared_ptr
 #include <ostream>                        // for ostream
 #include <string>                         // for basic_string, string
 #include <utility>                        // for move
@@ -108,8 +109,6 @@ constexpr std::string emit_register_storage(assembly::Register device,
     common::flag::flags flags);
 
 void emit_x86_64_assembly_intel_prologue(std::ostream& os);
-
-class Assembly_Emitter;
 
 /**
  * @brief Emit an instruction's operands

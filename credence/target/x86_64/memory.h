@@ -15,18 +15,19 @@
 
 #include "assembly.h"                           // for Register, Operand_Size
 #include "stack.h"                              // for Stack
-#include <credence/object/table.h>              // for RValue, LValue, Object
-#include <credence/target/common/accessor.h>    // for Accumulator_Accessor
+#include <credence/ir/instruction.h>            // for Instructions_PTR
+#include <credence/object/table.h>              // for Object_Table
+#include <credence/target/common/accessor.h>    // for Instruction_State
 #include <credence/target/common/flags.h>       // for Flag_Accessor
 #include <credence/target/common/memory.h>      // for Operand_Type, is_imm...
 #include <credence/target/common/stack_frame.h> // for Stack_Frame
 #include <credence/target/common/types.h>       // for Storage_T
+#include <credence/types.h>                     // for LValue, RValue
 #include <cstddef>                              // for size_t
 #include <deque>                                // for deque
 #include <functional>                           // for function
-#include <matchit.h>                            // for pattern, PatternHelper
+#include <matchit.h>                            // for PatternPair, pattern
 #include <memory>                               // for shared_ptr, make_shared
-#include <optional>                             // for optional
 #include <string>                               // for basic_string, string
 #include <utility>                              // for move
 

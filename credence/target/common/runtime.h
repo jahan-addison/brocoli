@@ -13,20 +13,22 @@
 
 #pragma once
 
-#include "stack_frame.h"    // for Locals
-#include "types.h"          // for Enum_T, Label, Stack_Pointer, Storage_T
+#include "types.h"          // for Label, Enum_T, Storage_T, Deque_T, Stack_T
 #include <credence/error.h> // for compile_error_impl
-#include <credence/object/table.h> // for Object_Table
-#include <credence/util.h>         // for AST_Node, PURE
-#include <cstdint>                 // for uint8_t
-#include <deque>                   // for deque
-#include <easyjson.h>              // for object
-#include <fmt/format.h>            // for format
-#include <source_location>         // for source_location
-#include <string>                  // for basic_string, string, char_traits
-#include <string_view>             // for basic_string_view, string_view
-#include <utility>                 // for pair
-#include <vector>                  // for vector
+#include <credence/util.h>  // for AST_Node, AST, PURE
+#include <cstdint>          // for uint8_t
+#include <deque>            // for deque
+#include <easyjson.h>       // for object
+#include <fmt/format.h>     // for format
+#include <source_location>  // for source_location
+#include <string>           // for basic_string, string
+#include <string_view>      // for basic_string_view, string_view
+#include <utility>          // for pair
+#include <vector>           // for vector
+
+namespace credence::target::common::memory {
+struct Stack_Frame;
+} // namespace credence::target::common::memory
 
 /****************************************************************************
  * Standard Library

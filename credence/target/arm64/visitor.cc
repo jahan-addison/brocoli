@@ -14,21 +14,21 @@
 #include "visitor.h"
 
 #include "assembly.h"                        // for Register, Mnemonic, arm...
-#include "credence/error.h"                  // for credence_assert
-#include "credence/map.h"                    // for Ordered_Map
-#include "credence/symbol.h"                 // for Symbol_Table
-#include "credence/target/common/assembly.h" // for Arch_Type, OS_Type, ali...
-#include "credence/target/common/memory.h"   // for is_parameter
-#include "credence/target/common/types.h"    // for Table_Pointer
-#include "credence/types.h"                  // for from_lvalue_offset, get...
 #include "flags.h"                           // for set_alignment_flag
 #include "inserter.h"                        // for Expression_Inserter
 #include "memory.h"                          // for Memory_Accessor, Instru...
 #include "stack.h"                           // for Stack
 #include "syscall.h"                         // for exit_syscall
 #include <algorithm>                         // for any_of
+#include <credence/error.h>                  // for credence_assert
+#include <credence/map.h>                    // for Ordered_Map
 #include <credence/object/table.h>           // for Object, Function, Label
+#include <credence/symbol.h>                 // for Symbol_Table
+#include <credence/target/common/assembly.h> // for Arch_Type, OS_Type, ali...
+#include <credence/target/common/memory.h>   // for is_parameter
 #include <credence/target/common/runtime.h>  // for is_stdlib_function, is_...
+#include <credence/target/common/types.h>    // for Table_Pointer
+#include <credence/types.h>                  // for from_lvalue_offset, get...
 #include <deque>                             // for deque
 #include <matchit.h>                         // for Wildcard, App, Ds, app
 #include <memory>                            // for shared_ptr

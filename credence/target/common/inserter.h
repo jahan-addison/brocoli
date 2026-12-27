@@ -13,21 +13,17 @@
 
 #pragma once
 
-#include "accessor.h"
-#include "assembly.h"
-#include "flags.h"
-#include "memory.h"
-#include "stack_frame.h"
-#include "syscall.h"
-#include "types.h"
-
-#include <credence/object/table.h>
-#include <credence/types.h>
-#include <credence/util.h>
-#include <matchit.h>
-#include <memory>
-#include <string>
-#include <utility>
+#include "accessor.h"                // for Memory_Access, Memory_Accessor_T
+#include "stack_frame.h"             // for Stack_Frame (ptr only), Locals
+#include "syscall.h"                 // for syscall_arguments_t
+#include "types.h"                   // for Storage_T, RValue, LValue, Enum_T
+#include <credence/ir/instruction.h> // for Instructions
+#include <credence/object/frame.h>   // for Function
+#include <credence/util.h>           // for PURE
+#include <string>                    // for string
+#include <string_view>               // for string_view
+#include <utility>                   // for move
+#include <variant>                   // for monostate
 
 /****************************************************************************
  * Instruction Inserters

@@ -13,24 +13,21 @@
 
 #pragma once
 
-#include <credence/object/table.h>           // for Label
 #include <credence/target/common/assembly.h> // for COMMON_REGISTER_OSTREAM
 #include <credence/target/common/types.h>    // for Label, Binary_Operands_T
-#include <credence/types.h>                  // for RValue, Type, get_type_...
+#include <credence/types.h>                  // for RValue, Label, Type
 #include <credence/util.h>                   // for contains, STRINGIFY
 #include <cstddef>                           // for size_t
 #include <cstdint>                           // for uint8_t
 #include <deque>                             // for deque
-#include <fmt/compile.h>                     // for operator""_cf
+#include <fmt/compile.h>                     // for format, operator""_cf
 #include <fmt/format.h>                      // for format
 #include <initializer_list>                  // for initializer_list
 #include <map>                               // for map
-#include <matchit.h>                         // for pattern, Or, PatternHelper
-#include <ostream>                           // for basic_ostream, operator<<
-#include <sstream>                           // for ostream
+#include <matchit.h>                         // for PatternPair, Or, pattern
+#include <sstream>                           // for basic_ostream, operator<<
 #include <string>                            // for basic_string, char_traits
-#include <string_view>                       // for basic_string_view, oper...
-#include <tuple>                             // for get
+#include <string_view>                       // for basic_string_view, stri...
 #include <type_traits>                       // for underlying_type_t
 #include <utility>                           // for pair
 #include <variant>                           // for variant, monostate, get

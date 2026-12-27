@@ -13,12 +13,16 @@
 
 #pragma once
 
-#include "assembly.h"                     // for Operand_Size, Immediate
-#include <credence/object/table.h>        // for LValue, Size, Vector (ptr ...
-#include <credence/target/common/types.h> // for base_stack_pointer
+#include "assembly.h"                     // for Operand_Size
+#include <credence/target/common/types.h> // for Stack_Offset, base_stack_p...
+#include <credence/types.h>               // for LValue, Size, Label
 #include <memory>                         // for unique_ptr
 #include <string>                         // for string
 #include <utility>                        // for pair
+
+namespace credence::object {
+class Vector;
+} // namespace credence::object
 
 /****************************************************************************
  * ARM64 Stack
@@ -116,6 +120,7 @@ class Stack : public common::detail::base_stack_pointer
 
   private:
     class Stack_IMPL;
+
     std::unique_ptr<Stack_IMPL> pimpl;
 };
 

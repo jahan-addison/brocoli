@@ -13,7 +13,7 @@
 
 #pragma once
 
-#include <credence/target/common/flags.h> // for Flag_Accessor, flags
+#include <credence/target/common/flags.h> // for flags
 
 /****************************************************************************
  * ARM64 Instruction Flags

@@ -14,10 +14,6 @@
 #include "runtime.h"
 
 #include "assembly.h"                           // for Register, operator<<
-#include "credence/target/common/flags.h"       // for Instruction_Flag
-#include "credence/target/common/runtime.h"     // for library_list
-#include "credence/target/common/stack_frame.h" // for Locals
-#include "matchit.h"                            // for Or, Wildcard, pattern
 #include "memory.h"                             // for Register, Address_Ac...
 #include "stack.h"                              // for Stack
 #include <array>                                // for get, array
@@ -25,11 +21,15 @@
 #include <credence/library.h>                   // for get_library_function
 #include <credence/object/table.h>              // for get_rvalue_at_lvalue...
 #include <credence/target/common/assembly.h>    // for get_storage_as_string
+#include <credence/target/common/flags.h>       // for Instruction_Flag
+#include <credence/target/common/runtime.h>     // for library_list
+#include <credence/target/common/stack_frame.h> // for Locals
 #include <credence/target/common/types.h>       // for Stack_Offset, Immediate
 #include <credence/types.h>                     // for get_type_from_rvalue...
 #include <credence/util.h>                      // for contains, sv, is_var...
 #include <deque>                                // for deque
 #include <fmt/format.h>                         // for format
+#include <matchit.h>                            // for Or, Wildcard, pattern
 #include <stdexcept>                            // for out_of_range
 #include <variant>                              // for get, monostate, visit
 

@@ -13,17 +13,19 @@
 
 #pragma once
 
-#include "assembly.h"  // for Arch_Type
-#include "types.h"     // for Storage_T, Enum_T
-#include <array>       // for array
-#include <cstddef>     // for size_t
-#include <deque>       // for deque
-#include <map>         // for map
-#include <matchit.h>   // for match
-#include <stdint.h>    // for uint32_t
-#include <string>      // for string
-#include <string_view> // for basic_string_view, string_view
-#include <vector>      // for vector
+#include "assembly.h"       // for Arch_Type, OS_Type
+#include "types.h"          // for Storage_T, Enum_T
+#include <array>            // for array
+#include <credence/error.h> // for credence_error
+#include <cstddef>          // for size_t
+#include <cstdint>          // for uint32_t
+#include <deque>            // for deque
+#include <map>              // for map
+#include <matchit.h>        // for PatternPair, Wildcard, pattern, PatternH...
+#include <string>           // for string
+#include <string_view>      // for basic_string_view, string_view
+#include <utility>          // for pair
+#include <vector>           // for vector
 
 /****************************************************************************
  * Syscall Tables

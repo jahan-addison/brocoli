@@ -13,17 +13,12 @@
 
 #pragma once
 
-#include "assembly.h"                           // for Register, Instructions
-#include "memory.h"                             // for Memory_Access, Stack...
-#include "stack.h"                              // for Stack
-#include <credence/object/table.h>              // for Object_Table
-#include <credence/target/common/runtime.h>     // for address_t, library_a...
-#include <credence/target/common/stack_frame.h> // for Locals
-#include <cstddef>                              // for size_t
-#include <initializer_list>                     // for initializer_list
-#include <string>                               // for basic_string
-#include <string_view>                          // for string_view
-#include <utility>                              // for pair
+#include "assembly.h"                       // for Register, Instructions
+#include "memory.h"                         // for Memory_Access, Register
+#include "stack.h"                          // for Stack
+#include <credence/target/common/runtime.h> // for address_t, library_argum...
+#include <string_view>                      // for string_view
+#include <tuple>                            // for get
 
 /****************************************************************************
  * ARM64 Runtime and Standard Library

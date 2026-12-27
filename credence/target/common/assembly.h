@@ -13,17 +13,16 @@
 
 #pragma once
 
-#include "matchit.h"        // for pattern, PatternHelper, Pattern...
-#include "types.h"          // for Immediate, Storage_T, Enum_T
+#include "types.h"          // for Immediate, Enum_T, Stack_Offset, Storage_T
 #include <cmath>            // for fmod
-#include <credence/types.h> // for integral_from_type, get_value_f...
-#include <credence/util.h>  // for STRINGIFY, sv, Numeric, to_cons...
+#include <credence/types.h> // for integral_from_type, get_value_from_typed...
+#include <credence/util.h>  // for STRINGIFY, contains, Numeric, to_constex...
 #include <cstdint>          // for uint8_t
 #include <fmt/format.h>     // for format
-#include <ostream>          // for operator<<, basic_ostream
-#include <sstream>          // for basic_ostringstream, basic_ios
-#include <string>           // for basic_string, string, char_traits
-#include <string_view>      // for basic_string_view, string_view
+#include <matchit.h>        // IWYU pragma: keep
+#include <sstream>          // for basic_ostream, operator<<, basic_ostring...
+#include <string>           // for char_traits, basic_string, string, opera...
+#include <string_view>      // for basic_string_view, string_view, operator<<
 #include <type_traits>      // for is_integral_v
 #include <variant>          // for monostate, visit
 

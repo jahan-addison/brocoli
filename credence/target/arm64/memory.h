@@ -15,20 +15,19 @@
 
 #include "assembly.h"                           // for Register, Operand_Size
 #include "stack.h"                              // for Stack
+#include <credence/ir/instruction.h>            // for Instructions_PTR
 #include <credence/map.h>                       // for Ordered_Map
-#include <credence/object/table.h>              // for LValue, Size, RValue
+#include <credence/object/table.h>              // for Object_Table
 #include <credence/target/common/accessor.h>    // for Accumulator_Accessor
 #include <credence/target/common/flags.h>       // for Flag_Accessor
 #include <credence/target/common/memory.h>      // for Operand_Type, is_imm...
 #include <credence/target/common/stack_frame.h> // for Stack_Frame
 #include <credence/target/common/types.h>       // for Storage_T
-#include <credence/types.h>                     // for get_size_from_rvalue...
-#include <credence/util.h>                      // for overload
+#include <credence/types.h>                     // for LValue, RValue, Size
 #include <cstddef>                              // for size_t
 #include <deque>                                // for deque
 #include <functional>                           // for function
 #include <memory>                               // for shared_ptr, make_shared
-#include <optional>                             // for optional
 #include <set>                                  // for set
 #include <source_location>                      // for source_location
 #include <string>                               // for basic_string, string
@@ -86,8 +85,8 @@
 
 namespace credence::target::arm64::memory {
 class Memory_Accessor;
+
 namespace detail {
-class Device_Accessor;
 struct Instruction_Accessor;
 }
 }
@@ -189,7 +188,6 @@ using ARM64_Memory_Accessor = common::memory::Memory_Accessor;
 
 namespace detail {
 
-class Device_Accessor;
 struct Vector_Accessor;
 
 using ARM64_Address_Accessor = common::memory::
