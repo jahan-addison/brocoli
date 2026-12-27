@@ -1,0 +1,35 @@
+name: Lint
+
+on:
+  push:
+    tags:
+      - '*'
+  workflow_dispatch:
+
+jobs:
+  lint:
+    name: pre-commit hooks
+    runs-on: macos-latest
+    timeout-minutes: 45
+
+    steps:
+      - name: checkout
+        uses: actions/checkout@v4
+        with:
+          submodules: "recursive"
+
+      - name: cmake
+        uses: jwlawson/actions-setup-cmake@v2
+        with:
+          cmake-version: '4.x.x'
+
+      - name: install hooks
+        run: |
+          brew install cppcheck llvm clang-format pre-commit
+          echo "$(brew --prefix llvm)/bin" >> "$GITHUB_PATH"
+
+      - name: configure build
+        run: cmake -Bbuild -DIWYU=OFF -DCMAKE_BUILD_TYPE=Debug -DCMAKE_EXPORT_COMPILE_COMMANDS=ON
+
+      - name: pre-commit
+        run: pre-commit run --all-files --show-diff-on-failure
