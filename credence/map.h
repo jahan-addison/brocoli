@@ -13,13 +13,17 @@
 
 #pragma once
 
-#include <algorithm>  // for lower_bound
-#include <concepts>   // for constructible_from, convertible_to
-#include <cstddef>    // for size_t, ptrdiff_t
-#include <functional> // for less
-#include <stdexcept>  // for out_of_range
-#include <utility>    // for forward, pair
-#include <vector>     // for vector
+#include <algorithm>        // for lower_bound
+#include <concepts>         // for constructible_from, convertible_to
+#include <credence/error.h> // for get_backtrace
+#include <cstddef>          // for size_t, ptrdiff_t
+#include <fmt/format.h>     // for format, is_formattable
+#include <functional>       // for less
+#include <source_location>  // for source_location
+#include <stdexcept>        // for out_of_range
+#include <string>           // for string
+#include <utility>          // for forward, pair
+#include <vector>           // for vector
 
 /****************************************************************************
  * Ordered Map
@@ -136,17 +140,22 @@ class Ordered_Map
      * @brief Get an existing key's value
      *
      * Throws std::out_of_range when the key does not exist, like std::map::at.
+     * The message has the key and the caller's location, and the call stack in
+     * a debug build.
      */
     template<Comparable_Key<Key, Compare> K = Key>
-    [[nodiscard]] constexpr Value& at(K const& key)
+    [[nodiscard]] constexpr Value& at(K const& key,
+        std::source_location const& location = std::source_location::current())
     {
-        return entries_[index_of(key)].second;
+        return entries_[index_of(key, location)].second;
     }
 
     template<Comparable_Key<Key, Compare> K = Key>
-    [[nodiscard]] constexpr Value const& at(K const& key) const
+    [[nodiscard]] constexpr Value const& at(K const& key,
+        std::source_location const& location =
+            std::source_location::current()) const
     {
-        return entries_[index_of(key)].second;
+        return entries_[index_of(key, location)].second;
     }
 
     /**
@@ -293,12 +302,34 @@ class Ordered_Map
     }
 
     template<typename K>
-    constexpr std::size_t index_of(K const& key) const
+    constexpr std::size_t index_of(K const& key,
+        std::source_location const& location) const
     {
         auto position = search_position(key);
         if (!is_match(position, key))
-            throw std::out_of_range("Ordered_Map::at: the key does not exist");
+            throw std::out_of_range(missing_key_message(key, location));
         return *position;
+    }
+
+    /**
+     * @brief Get the error message of a key that does not exist
+     *
+     * Note: The key is left out when fmt cannot format it
+     */
+    template<typename K>
+    static std::string missing_key_message(K const& key,
+        std::source_location const& location)
+    {
+        auto key_name = std::string{};
+        if constexpr (fmt::is_formattable<K>::value)
+            key_name = fmt::format(" '{}'", key);
+        return fmt::format("Ordered_Map::at: the key{} does not exist\n    in "
+                           "'{}'\n    at line {}\n  ::: '{}'\n{}",
+            key_name,
+            location.file_name(),
+            location.line(),
+            location.function_name(),
+            detail::get_backtrace());
     }
 
     constexpr iterator entry_at(std::size_t index)

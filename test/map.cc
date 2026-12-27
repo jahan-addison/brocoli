@@ -62,6 +62,10 @@ TEST_CASE("map.h: Ordered_Map::at")
     CHECK(map.at("x"sv) == 10);
     CHECK(map.at(std::string{ "x" }) == 10);
     CHECK_THROWS_AS(static_cast<void>(map.at("y")), std::out_of_range);
+    CHECK_THROWS_WITH(static_cast<void>(map.at("y")),
+        doctest::Contains("the key 'y' does not exist\n    in"));
+    CHECK_THROWS_WITH(
+        static_cast<void>(map.at("y")), doctest::Contains("test/map.cc"));
 
     auto const& constant = map;
     CHECK(constant.at("x") == 10);

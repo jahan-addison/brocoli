@@ -23,7 +23,7 @@
 #include <source_location> // for source_location
 #include <string>          // for basic_string, string
 #include <string_view>     // for string_view
-#include <utility>         // for forward
+#include <utility>         // for forward, pair
 
 #if defined(DEBUG) && __has_include(<execinfo.h>)
 #define CREDENCE_BACKTRACE
@@ -210,11 +210,54 @@ inline std::string demangle_frame(std::string_view frame)
     return demangled;
 }
 
+/**
+ * @brief Shorten the standard library names in a demangled frame
+ *
+ * Examples:
+ *
+ *   std::__1::basic_string<char, std::__1::char_traits<char>,
+ *     std::__1::allocator<char>>                  // std::string
+ *   std::__1::vector<int>                         // std::vector<int>
+ */
+constexpr std::string shorten_frame(std::string frame)
+{
+    using Name = std::pair<std::string_view, std::string_view>;
+    // prefixes before the string names
+    constexpr std::array<Name, 4> k_names = {
+        Name{ "std::__1::",                          "std::"       },
+        Name{ "std::__cxx11::",                      "std::"       },
+        Name{ "std::basic_string<char, std::char_traits<char>, "
+              "std::allocator<char>>",  "std::string" },
+        Name{ "std::basic_string<char, std::char_traits<char>, "
+              "std::allocator<char> >", "std::string" },
+    };
+    for (auto const& [name, short_name] : k_names)
+        for (auto at = frame.find(name); at != std::string::npos;
+            at = frame.find(name, at + short_name.size()))
+            frame.replace(at, name.size(), short_name);
+    return frame;
+}
+
+/**
+ * @brief Check if a frame is internal to the error helpers, a failed
+ * Ordered_Map::at, or matchit
+ */
+constexpr bool is_internal_frame(std::string_view frame)
+{
+    auto is_ordered_map_at =
+        util::contains(frame, "credence::Ordered_Map<") and
+        (util::contains(frame, ">::at<") or
+            util::contains(frame, ">::index_of<") or
+            util::contains(frame, ">::missing_key_message<"));
+    return is_ordered_map_at or util::contains(frame, "credence::detail::") or
+           util::contains(frame, "matchit::impl::");
+}
+
 #endif
 
 /**
- * @brief Get the call stack of an internal assertion in a debug build, without
- * the frames of the assertion itself in credence::detail
+ * @brief Get the call stack of an internal error in a debug build, without the
+ * frames of credence::detail, a failed Ordered_Map::at, or matchit
  *
  * Note: the backtrace is empty in a release build, or on a platform without
  * execinfo.h
@@ -230,8 +273,8 @@ inline std::string get_backtrace()
     auto trace = std::string{ "\n    Backtrace:\n" };
     for (int i = 0; i < size; i++) {
         auto frame = demangle_frame(symbols[i]);
-        if (!util::contains(frame, "credence::detail::"))
-            trace += fmt::format("      {}\n", frame);
+        if (!is_internal_frame(frame))
+            trace += fmt::format("      {}\n", shorten_frame(frame));
     }
     std::free(static_cast<void*>(symbols));
     return trace;
