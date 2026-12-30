@@ -96,6 +96,14 @@ constexpr bool is_temporary(std::string const& rvalue)
 }
 
 /**
+ * @brief Check if an rvalue is an object identifier (a union)
+ */
+constexpr bool is_object_identifier(std::string const& rvalue)
+{
+    return type::is_dot_notation_object_identifier(rvalue);
+}
+
+/**
  * @brief Check if an rvalue is a function parameter of a call, `_p1_1`
  *
  * A function parameter holds an argument before it is pushed, and is a

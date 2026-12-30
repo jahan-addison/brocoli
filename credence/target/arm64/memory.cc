@@ -91,17 +91,6 @@ namespace credence::target::arm64::memory {
 namespace m = matchit;
 
 /**
- * @brief Get a binary expression's second operand register, w6 or x6
- */
-Register get_second_register_for_binary_operand(assembly::Operand_Size size)
-{
-    if (size == assembly::Operand_Size::Doubleword)
-        return Register::x6;
-    else
-        return Register::w6;
-}
-
-/**
  * @brief Get the scratch register of a size, w8 or x8
  */
 Register get_scratch_register(assembly::Operand_Size size)
@@ -110,6 +99,20 @@ Register get_scratch_register(assembly::Operand_Size size)
         return Register::x8;
     else
         return Register::w8;
+}
+
+/**
+ * @brief Get the stack move register of a size, w10 or x10
+ *
+ * A signal register is returned once instead of the stack move register
+ */
+Register get_stack_move_register(detail::Instruction_State& state,
+    assembly::Operand_Size size)
+{
+    if (state.has_signal_register())
+        return state.take_signal_register();
+    return size == assembly::Operand_Size::Doubleword ? Register::x10
+                                                      : Register::w10;
 }
 
 /**
@@ -179,7 +182,7 @@ Register Memory_Accessor::get_accumulator_with_rvalue_context(
         get_word_size_from_storage(device, stack_, get_frame_in_memory());
     return table_accessor_.next_ir_instruction_is_temporary() and
                    not table_accessor_.last_ir_instruction_is_assignment()
-               ? get_second_register_for_binary_operand(size)
+               ? Architecture::get_second_register_from_size(size)
                : accumulator_accessor_.get_accumulator_register_from_size(size);
 }
 
@@ -191,34 +194,11 @@ Register Memory_Accessor::get_accumulator_with_rvalue_context(
 {
     return table_accessor_.next_ir_instruction_is_temporary() and
                    not table_accessor_.last_ir_instruction_is_assignment()
-               ? get_second_register_for_binary_operand(size)
+               ? Architecture::get_second_register_from_size(size)
                : accumulator_accessor_.get_accumulator_register_from_size(size);
 }
 
 namespace detail {
-
-/**
- * @brief Get the accumulator register for a size
- *
- * A byte or halfword is in a word register, since ARM64 has no narrower
- * general purpose registers. A signal register is returned once instead of
- * the accumulator.
- */
-Register Accumulator_Accessor::get_accumulator_register_from_size(
-    assembly::Operand_Size size)
-{
-    namespace m = matchit;
-    if (state_.has_signal_register())
-        return state_.take_signal_register();
-    return m::match(size)(
-        m::pattern |
-            assembly::Operand_Size::Doubleword = [&] { return Register::x8; },
-        m::pattern | assembly::Operand_Size::Halfword =
-            [&] { return Register::w8; }, // No 16-bit direct
-        m::pattern | assembly::Operand_Size::Byte =
-            [&] { return Register::w8; }, // No 8-bit direct
-        m::pattern | m::_ = [&] { return Register::w8; });
-}
 
 /**
  * @brief Get a vector element's address and instructions
@@ -317,12 +297,12 @@ Address_Accessor::get_arm64_lvalue_and_insertion_instructions(
     if (instructions.first == assembly::O_NUL)
         instructions.first = device_accessor_.get_device_by_lvalue(lvalue);
     if (is_variant(common::Stack_Offset, instructions.first)) {
-        auto str_r = register_accessor_.get_available_register(
-            device_accessor_.get_word_size_from_lvalue(lvalue));
+        auto str_r = get_stack_move_register(
+            state_, device_accessor_.get_word_size_from_lvalue(lvalue));
         // load for a read-modify-write, such as `++x`, and store back after the
         // assignment
         arm64_add_asm(instructions.second, ldr, str_r, instructions.first);
-        instructions.first = std::move(str_r);
+        instructions.first = str_r;
     }
     return instructions;
 }
@@ -333,7 +313,9 @@ Address_Accessor::get_arm64_lvalue_and_insertion_instructions(
 void Device_Accessor::set_word_or_doubleword_register(LValue const& lvalue,
     assembly::Operand_Size size)
 {
-    auto registers = register_accessor_.get_register_list_by_size(size);
+    auto const& registers = size == assembly::Operand_Size::Doubleword
+                                ? registers::available_doubleword
+                                : registers::available_word;
     register_id.insert(id_index);
     credence_assert(registers.size() > id_index);
     Register storage = registers.at(id_index);
@@ -352,23 +334,11 @@ Device_Accessor::Device Device_Accessor::get_device_by_lvalue(
 {
     if (lvalue == "argc")
         return Register::x19;
+
     else if (stack_->is_allocated(lvalue))
         return stack_->get(lvalue).first;
     else
         return address_table.at(lvalue);
-}
-
-/**
- * @brief Get an available register storage device, use the stack if none
- * available
- */
-assembly::Storage Register_Accessor::get_available_register(
-    assembly::Operand_Size size)
-{
-    if (state_.has_signal_register())
-        return state_.take_signal_register();
-    return size == assembly::Operand_Size::Doubleword ? Register::x10
-                                                      : Register::w10;
 }
 
 /**
@@ -464,9 +434,16 @@ bool Device_Accessor::is_address_taken(LValue const& lvalue)
 
 /**
  * @brief Check if an lvalue has a register or stack address
+ *
+ * For an object, check that it has been allocated on the stack
  */
 bool Device_Accessor::is_lvalue_allocated_in_memory(LValue const& lvalue)
 {
+    if (common::memory::is_object_identifier(lvalue)) {
+        // a union has a chunk the size of its largest tag on the stack
+        auto [name, _] = type::get_union_identifier_sections(lvalue);
+        return stack_->is_allocated(std::string{ name });
+    }
     return address_table.contains(lvalue) or stack_->is_allocated(lvalue);
 }
 

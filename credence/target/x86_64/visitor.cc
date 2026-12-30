@@ -171,10 +171,9 @@ void IR_Instruction_Visitor::from_func_start_ita(Label const& label)
     // the stack
     for (std::size_t index = 0; index < frame.parameters.size(); index++) {
         auto const& parameter = frame.parameters.at(index);
-        auto value =
-            parameter.starts_with('*')
-                ? memory::registers::available_qword_register.at(index)
-                : memory::registers::available_dword_register.at(index);
+        auto value = accessor_->registers().get_argument_register_at(index,
+            parameter.starts_with('*') ? Operand_Size::Qword
+                                       : Operand_Size::Dword);
         auto location = fmt::format(
             "__parameter_{}", type::get_unary_rvalue_reference(parameter));
         accessor_->stack()->set_address_from_accumulator(location, value);

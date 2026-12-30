@@ -192,9 +192,8 @@ void IR_Instruction_Visitor::from_func_start_ita(Label const& label)
             "__parameter_{}", type::get_unary_rvalue_reference(parameter));
         accessor_->stack()->set_address_from_size(
             location, pointer ? Operand_Size::Doubleword : Operand_Size::Word);
-        auto value =
-            pointer ? memory::registers::available_doubleword_argument.at(index)
-                    : memory::registers::available_word_argument.at(index);
+        auto value = accessor_->registers().get_argument_register_at(
+            index, pointer ? Operand_Size::Doubleword : Operand_Size::Word);
         arm64_add_asm(
             instructions, str, value, accessor_->stack()->get(location).first);
     }
@@ -302,8 +301,9 @@ void IR_Instruction_Visitor::from_mov_ita(ir::Quadruple const& inst)
     if (!is_parameter(lhs) and not type::is_temporary(lhs) and
         accessor_->stack()->is_allocated(lhs)) {
         auto& instructions = accessor_->instructions()->get_instructions();
-        auto stack_register = accessor_->registers().get_available_register(
-            accessor_->devices().get_word_size_from_lvalue(lhs));
+        auto stack_register =
+            memory::get_stack_move_register(accessor_->state(),
+                accessor_->devices().get_word_size_from_lvalue(lhs));
         auto stack_address = accessor_->stack()->get(lhs).first;
         arm64_add_asm(instructions, str, stack_register, stack_address);
     }

@@ -13,6 +13,7 @@
 
 #pragma once
 
+#include "architecture.h"                       // for Architecture
 #include "assembly.h"                           // for Register, Operand_Size
 #include "stack.h"                              // for Stack
 #include <credence/ir/instruction.h>            // for Instructions_PTR
@@ -86,10 +87,6 @@
 
 namespace credence::target::arm64::memory {
 class Memory_Accessor;
-
-namespace detail {
-struct Instruction_Accessor;
-}
 }
 
 namespace credence::target::arm64 {
@@ -139,34 +136,12 @@ const general_purpose available_word = {
     Register::w17,
 };
 
-const general_purpose available_doubleword_argument = { Register::x0,
-    Register::x1,
-    Register::x2,
-    Register::x3,
-    Register::x4,
-    Register::x5,
-    Register::x6,
-    Register::x7,
-    Register::x8 };
-const general_purpose available_word_argument = { Register::w0,
-    Register::w1,
-    Register::w2,
-    Register::w3,
-    Register::w4,
-    Register::w5,
-    Register::w6,
-    Register::w7,
-    Register::x8 };
-
 } // namespace registers
 
 using Memory_Access = std::shared_ptr<Memory_Accessor>;
-using Instruction_Pointer = std::shared_ptr<detail::Instruction_Accessor>;
 using Stack_Pointer = std::shared_ptr<assembly::Stack>;
 using Table_Pointer = std::shared_ptr<object::Object_Table const>;
 using Stack_Frame = target::common::memory::Stack_Frame;
-
-Register get_second_register_for_binary_operand(assembly::Operand_Size size);
 
 bool is_doubleword_storage_size(assembly::Storage const& storage,
     Stack_Pointer& stack,
@@ -189,20 +164,16 @@ using ARM64_Memory_Accessor = common::memory::Memory_Accessor;
 
 namespace detail {
 
-struct Vector_Accessor;
-
 using ARM64_Address_Accessor = common::memory::
     Address_Accessor<Register, assembly::Stack, assembly::Instruction_Pair>;
 
-using ARM64_Accumulator_Accessor = common::memory::
-    Accumulator_Accessor<assembly::Operand_Size, Register, assembly::Stack>;
+using Accumulator_Accessor = common::memory::Accumulator_Accessor<Architecture>;
 
-using ARM64_Instruction_Accessor =
-    common::memory::Instruction_Accessor<assembly::Instructions>;
+using Instruction_Accessor = common::memory::Instruction_Accessor<Architecture>;
 
-using ARM64_Vector_Accessor = common::memory::Vector_Accessor<Size>;
+using Vector_Accessor = common::memory::Vector_Accessor<Architecture>;
 
-using ARM64_Register_Accessor = common::memory::Register_Accessor<Register>;
+using Register_Accessor = common::memory::Register_Accessor<Architecture>;
 
 using Instruction_State = common::memory::Instruction_State<Register>;
 
@@ -213,67 +184,6 @@ using Table_Accessor = common::memory::Table_Accessor;
 using Operand_Lambda = std::function<bool(RValue)>;
 
 using Flag_Accessor = common::Flag_Accessor;
-
-/**
- * @brief ARM64 accumulator register, w8 or x8
- *
- * A signal register set by an inserter is returned once instead of the
- * accumulator
- */
-struct Accumulator_Accessor : public ARM64_Accumulator_Accessor
-{
-    explicit Accumulator_Accessor(Instruction_State& state)
-        : ARM64_Accumulator_Accessor(state)
-    {
-    }
-
-    assembly::Operand_Size get_operand_size_from_immediate(
-        Immediate const& immediate) override
-    {
-        return assembly::get_operand_size_from_typed_rvalue(immediate);
-    }
-
-    Register get_accumulator_register_from_size(
-        assembly::Operand_Size size) override;
-};
-
-/**
- * @brief The program's ARM64 instructions
- */
-struct Instruction_Accessor : public ARM64_Instruction_Accessor
-{};
-
-/**
- * @brief Local registers, and the stack move register
- *
- * Note: Local registers are reset at the end of each function
- */
-struct Register_Accessor : public ARM64_Register_Accessor
-{
-    explicit Register_Accessor(Instruction_State& state)
-        : ARM64_Register_Accessor(state)
-    {
-        d_size_registers = registers::available_doubleword;
-        w_size_registers = registers::available_word;
-    }
-
-    Storage get_available_register(assembly::Operand_Size size);
-
-    inline registers::general_purpose get_register_list_by_size(
-        assembly::Operand_Size size)
-    {
-        if (size == assembly::Operand_Size::Doubleword)
-            return d_size_registers;
-        else
-            return w_size_registers;
-    }
-
-    inline void reset_available_registers()
-    {
-        d_size_registers = registers::available_doubleword;
-        w_size_registers = registers::available_word;
-    }
-};
 
 /**
  * @brief Storage device of each local in the function
@@ -291,12 +201,10 @@ class Device_Accessor
   public:
     Device_Accessor(Table_Pointer& table,
         Table_Accessor& table_accessor,
-        Register_Accessor& register_accessor,
         Stack_Frame& stack_frame,
         Stack_Pointer& stack)
         : table_(table)
         , table_accessor_(table_accessor)
-        , register_accessor_(register_accessor)
         , stack_frame_(stack_frame)
         , stack_(stack)
     {
@@ -335,7 +243,6 @@ class Device_Accessor
   private:
     Table_Pointer& table_;
     Table_Accessor& table_accessor_;
-    Register_Accessor& register_accessor_;
     Stack_Frame& stack_frame_;
     Stack_Pointer& stack_;
 
@@ -367,13 +274,11 @@ struct Address_Accessor : public ARM64_Address_Accessor
         ARM64_Address_Accessor::Stack_Pointer_Type& stack,
         Flag_Accessor& flag_accessor,
         Vector_Accessor& vector_accessor,
-        Register_Accessor& register_accessor,
         Device_Accessor& device_accessor,
         Instruction_State& state,
         Stack_Frame& stack_frame)
         : ARM64_Address_Accessor(table, stack, flag_accessor, stack_frame)
         , vector_accessor_(vector_accessor)
-        , register_accessor_(register_accessor)
         , device_accessor_(device_accessor)
         , state_(state)
     {
@@ -391,28 +296,16 @@ struct Address_Accessor : public ARM64_Address_Accessor
 
   private:
     Vector_Accessor& vector_accessor_;
-    Register_Accessor& register_accessor_;
     Device_Accessor& device_accessor_;
     Instruction_State& state_;
 };
 
-/**
- * @brief Global vector element offset and size on ARM64
- */
-struct Vector_Accessor : public ARM64_Vector_Accessor
-{
-  public:
-    explicit Vector_Accessor(Table_Pointer& table, Stack_Frame& stack_frame)
-        : ARM64_Vector_Accessor(table, stack_frame)
-    {
-    }
-    Entry_Size get_size_from_vector_offset(Immediate const& immediate) override
-    {
-        return type::get_size_from_typed_rvalue(immediate);
-    }
-};
-
 } // namespace detail
+
+Register get_stack_move_register(detail::Instruction_State& state,
+    assembly::Operand_Size size);
+
+using Instruction_Pointer = std::shared_ptr<detail::Instruction_Accessor>;
 
 /**
  * @brief ARM64 Memory_Accessor, a Layered Aggregate
@@ -474,23 +367,21 @@ class Memory_Accessor final : public ARM64_Memory_Accessor
     Stack_Pointer stack_;
 
   private:
-    detail::Instruction_State state_{ Register::wzr };
+    detail::Instruction_State state_{ Architecture::empty_register };
     detail::Flag_Accessor flag_accessor_{};
     detail::Table_Accessor table_accessor_{ table_, instructions_ };
     detail::Buffer_Accessor buffer_accessor_{ table_ };
     detail::Accumulator_Accessor accumulator_accessor_{ state_ };
     detail::Vector_Accessor vector_accessor_{ table_, get_frame_in_memory() };
-    detail::Register_Accessor register_accessor_{ state_ };
+    detail::Register_Accessor register_accessor_{};
     detail::Device_Accessor device_accessor_{ table_,
         table_accessor_,
-        register_accessor_,
         get_frame_in_memory(),
         stack_ };
     detail::Address_Accessor address_accessor_{ table_,
         stack_,
         flag_accessor_,
         vector_accessor_,
-        register_accessor_,
         device_accessor_,
         state_,
         get_frame_in_memory() };

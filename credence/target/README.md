@@ -36,6 +36,8 @@ Check out the test suites in `test/x86_64/generator.cc` and `test/arm64/generato
 #### Each platform's visitor of the [IR instructions](/credence/ir/README.md), on [`ir::IR_Visitor`](/credence/ir/instruction.h)
 ## Assembly
 #### Raw ISA mnemonics types, registers, operand storage helpers with string overloading
+## Architecture
+#### Each platform's registers and operand sizes, which the common memory layers read at compile time
 ## Memory
 #### The `Memory_Accessor`, a Layered Aggregate shared by the inserters - its layers are private and wired in dependency order, and each is reached through its role, such as `ir()`, `addresses()`, `buffers()`, or `state()`
 ## Stack
@@ -47,5 +49,5 @@ Check out the test suites in `test/x86_64/generator.cc` and `test/arm64/generato
 ## Runtime
 #### Standard library and syscall function invocation, operand type checkers
 ## Calling Convention
-#### A call to the standard library follows System V and ARM64 PCS. A function of the program takes its arguments in x0 - x7 on ARM64, and rdi, r8, r9, rsi, rdx, rcx on x86-64, and a function that makes calls stores its parameters on the stack, since a call overwrites the argument registers. See the register selection tables in [`arm64/memory.h`](/credence/target/arm64/memory.h) and [`x86_64/memory.h`](/credence/target/x86_64/memory.h)
+#### A call to the standard library follows System V and ARM64 PCS. A function of the program takes its arguments in x0 - x7 on ARM64, and rdi, r8, r9, rsi, rdx, rcx on x86-64, and a function that makes calls stores its parameters on the stack, since a call overwrites the argument registers. See the argument registers in [`arm64/architecture.h`](/credence/target/arm64/architecture.h) and [`x86_64/architecture.h`](/credence/target/x86_64/architecture.h), and the register selection tables in [`arm64/memory.h`](/credence/target/arm64/memory.h) and [`x86_64/memory.h`](/credence/target/x86_64/memory.h)
 

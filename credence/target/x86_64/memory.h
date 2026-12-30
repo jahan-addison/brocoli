@@ -13,6 +13,7 @@
 
 #pragma once
 
+#include "architecture.h"                       // for Architecture
 #include "assembly.h"                           // for Register, Operand_Size
 #include "stack.h"                              // for Stack
 #include <credence/ir/instruction.h>            // for Instructions_PTR
@@ -85,9 +86,6 @@
 namespace credence::target::x86_64::memory {
 class Memory_Accessor;
 }
-namespace credence::target::x86_64::memory::detail {
-struct Instruction_Accessor;
-} // namespace credence::target::x86_64::memory::detail
 
 namespace credence::target::x86_64 {
 
@@ -117,23 +115,9 @@ namespace registers {
 
 using general_purpose = std::deque<Register>;
 
-const general_purpose available_qword_register = { Register::rdi,
-    Register::r8,
-    Register::r9,
-    Register::rsi,
-    Register::rdx,
-    Register::rcx };
-const general_purpose available_dword_register = { Register::edi,
-    Register::r8d,
-    Register::r9d,
-    Register::esi,
-    Register::edx,
-    Register::ecx };
-
 } // namespace registers
 
 using Memory_Access = std::shared_ptr<Memory_Accessor>;
-using Instruction_Pointer = std::shared_ptr<detail::Instruction_Accessor>;
 using Stack_Pointer = std::shared_ptr<assembly::Stack>;
 using Table_Pointer = std::shared_ptr<object::Object_Table const>;
 using Stack_Frame = common::memory::Stack_Frame;
@@ -163,67 +147,29 @@ constexpr std::string storage_prefix_from_operand_size(
 namespace detail {
 
 class Device_Accessor;
-struct Vector_Accessor;
 
 using X8664_Address_Accessor =
     common::memory::Address_Accessor<assembly::Register,
         assembly::Stack,
         assembly::Instruction_Pair>;
 
-using X8664_Accumulator_Accessor =
-    common::memory::Accumulator_Accessor<assembly::Operand_Size,
-        assembly::Register,
-        assembly::Stack>;
+using Accumulator_Accessor = common::memory::Accumulator_Accessor<Architecture>;
 
-using X8664_Instruction_Accessor =
-    common::memory::Instruction_Accessor<assembly::Instructions>;
+using Instruction_Accessor = common::memory::Instruction_Accessor<Architecture>;
 
-using X8664_Vector_Accessor =
-    common::memory::Vector_Accessor<assembly::Operand_Size>;
+using Vector_Accessor = common::memory::Vector_Accessor<Architecture>;
 
 using Buffer_Accessor = common::memory::Buffer_Accessor;
 
 using Table_Accessor = common::memory::Table_Accessor;
 
-using X8664_Register_Accessor = common::memory::Register_Accessor<Register>;
+using Register_Accessor = common::memory::Register_Accessor<Architecture>;
 
 using Instruction_State = common::memory::Instruction_State<Register>;
 
 using Operand_Lambda = std::function<bool(RValue)>;
 
 using Flag_Accessor = common::Flag_Accessor;
-
-/**
- * @brief x86-64 accumulator register, al, ax, eax, or rax
- *
- * A signal register set by an inserter is returned once instead of the
- * accumulator, and the signal register is eax when it is not set
- */
-struct Accumulator_Accessor : public X8664_Accumulator_Accessor
-{
-    explicit Accumulator_Accessor(Instruction_State& state)
-        : X8664_Accumulator_Accessor(state)
-    {
-    }
-    assembly::Operand_Size get_operand_size_from_immediate(
-        Immediate const& immediate) override
-    {
-        return assembly::get_operand_size_from_typed_rvalue(immediate);
-    }
-
-    Register get_accumulator_register_from_size(
-        Operand_Size size = Operand_Size::Dword) override
-    {
-        namespace m = matchit;
-        if (state_.has_signal_register())
-            return state_.take_signal_register();
-        return m::match(size)(
-            m::pattern | Operand_Size::Qword = [&] { return Register::rax; },
-            m::pattern | Operand_Size::Word = [&] { return Register::ax; },
-            m::pattern | Operand_Size::Byte = [&] { return Register::al; },
-            m::pattern | m::_ = [&] { return Register::eax; });
-    }
-};
 
 /**
  * @brief Lvalue address and the instructions that load it
@@ -263,65 +209,6 @@ struct Address_Accessor : public X8664_Address_Accessor
   private:
     Vector_Accessor& vector_accessor_;
     Device_Accessor& device_accessor_;
-};
-
-/**
- * @brief Global vector element offset and operand size on x86-64
- */
-struct Vector_Accessor : public X8664_Vector_Accessor
-{
-  public:
-    explicit Vector_Accessor(Table_Pointer& table, Stack_Frame& stack_frame)
-        : X8664_Vector_Accessor(table, stack_frame)
-    {
-    }
-    Entry_Size get_size_from_vector_offset(Immediate const& immediate) override
-    {
-        return assembly::get_operand_size_from_typed_rvalue(immediate);
-    }
-};
-
-/**
- * @brief The program's x86-64 instructions
- */
-struct Instruction_Accessor : public X8664_Instruction_Accessor
-{};
-
-/**
- * @brief Argument registers for a call to a program function
- *
- * Each argument takes the next register of its size, and the registers are
- * reset after the call
- */
-struct Register_Accessor : public X8664_Register_Accessor
-{
-    explicit Register_Accessor(Instruction_State& state)
-        : X8664_Register_Accessor(state)
-    {
-        d_size_registers = registers::available_qword_register;
-        w_size_registers = registers::available_dword_register;
-    }
-
-    Storage get_available_register(Operand_Size size, Stack_Pointer& stack);
-
-    void reset_available_registers()
-    {
-        d_size_registers = registers::available_qword_register;
-        w_size_registers = registers::available_dword_register;
-    }
-
-    /**
-     * @brief Get the second operand register for a size, edi or rdi
-     */
-    static constexpr Register get_second_register_from_size(Operand_Size size)
-    {
-        namespace m = matchit;
-        return m::match(size)(
-            m::pattern | Operand_Size::Qword = [&] { return Register::rdi; },
-            m::pattern | Operand_Size::Word = [&] { return Register::di; },
-            m::pattern | Operand_Size::Byte = [&] { return Register::dil; },
-            m::pattern | m::_ = [&] { return Register::edi; });
-    }
 };
 
 /**
@@ -383,6 +270,8 @@ class Device_Accessor
 
 } // namespace detail
 
+using Instruction_Pointer = std::shared_ptr<detail::Instruction_Accessor>;
+
 /**
  * @brief x86-64 Memory_Accessor, a Layered Aggregate
  *
@@ -440,13 +329,13 @@ class Memory_Accessor final : public X8664_Memory_Accessor
     Stack_Pointer stack_;
 
   private:
-    detail::Instruction_State state_{ Register::eax };
+    detail::Instruction_State state_{ Architecture::empty_register };
     detail::Flag_Accessor flag_accessor_{};
     detail::Table_Accessor table_accessor_{ table_, instructions_ };
     detail::Buffer_Accessor buffer_accessor_{ table_ };
     detail::Accumulator_Accessor accumulator_accessor_{ state_ };
     detail::Vector_Accessor vector_accessor_{ table_, get_frame_in_memory() };
-    detail::Register_Accessor register_accessor_{ state_ };
+    detail::Register_Accessor register_accessor_{};
     detail::Device_Accessor device_accessor_{ table_,
         get_frame_in_memory(),
         stack_ };

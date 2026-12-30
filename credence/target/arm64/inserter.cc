@@ -1217,7 +1217,7 @@ void Expression_Inserter::insert_lvalue_from_return_rvalue(LValue const& lvalue)
             lvalue, instructions.size());
     assembly::inserter(instructions, lhs_i);
     if (is_variant(common::Stack_Offset, lhs_s)) {
-        auto lhs_r = accessor_->registers().get_available_register(
+        auto lhs_r = memory::get_stack_move_register(accessor_->state(),
             accessor_->devices().get_word_size_from_lvalue(lvalue));
         arm64_add_asm(instructions, str, lhs_r, lhs_s);
         lhs_s = lhs_r;
@@ -1318,8 +1318,9 @@ void Operand_Inserter::insert_from_mnemonic_operand(LValue const& lhs,
                         .get_arm64_lvalue_and_insertion_instructions(
                             lhs, instructions.size());
                 if (is_variant(common::Stack_Offset, lhs_storage)) {
-                    auto lhs_r = accessor_->registers().get_available_register(
-                        devices.get_word_size_from_lvalue(rhs));
+                    auto lhs_r =
+                        memory::get_stack_move_register(accessor_->state(),
+                            devices.get_word_size_from_lvalue(rhs));
                     arm64_add_asm(instructions, str, lhs_r, lhs_storage);
                     lhs_storage = lhs_r;
                 }
@@ -1350,8 +1351,9 @@ void Operand_Inserter::insert_from_mnemonic_operand(LValue const& lhs,
                     address_storage.get_arm64_lvalue_and_insertion_instructions(
                         lhs, instructions.size());
                 if (is_variant(common::Stack_Offset, lhs_storage)) {
-                    auto lhs_r = accessor_->registers().get_available_register(
-                        devices.get_word_size_from_lvalue(rhs));
+                    auto lhs_r =
+                        memory::get_stack_move_register(accessor_->state(),
+                            devices.get_word_size_from_lvalue(rhs));
                     arm64_add_asm(instructions, str, lhs_r, lhs_storage);
                     lhs_storage = lhs_r;
                 }
@@ -1369,7 +1371,7 @@ void Operand_Inserter::insert_from_mnemonic_operand(LValue const& lhs,
                                 lhs, instructions.size());
                     if (is_variant(common::Stack_Offset, lhs_storage)) {
                         auto lhs_r =
-                            accessor_->registers().get_available_register(
+                            memory::get_stack_move_register(accessor_->state(),
                                 devices.get_word_size_from_lvalue(rhs));
                         arm64_add_asm(instructions, str, lhs_r, lhs_storage);
                         lhs_storage = lhs_r;
@@ -1566,10 +1568,9 @@ Storage Operand_Inserter::get_operand_storage_from_parameter(
                     rvalue);
         }
     }
-    if (frame.is_pointer_parameter(rvalue))
-        return memory::registers::available_doubleword_argument.at(index_of);
-    else
-        return memory::registers::available_word_argument.at(index_of);
+    return accessor_->registers().get_argument_register_at(index_of,
+        frame.is_pointer_parameter(rvalue) ? Operand_Size::Doubleword
+                                           : Operand_Size::Word);
 }
 
 /**
@@ -2098,7 +2099,8 @@ void Invocation_Inserter::insert_from_user_defined_function(
         auto arg_type = is_variant(Immediate, operand)
                             ? type::get_type_from_typed_rvalue(argument)
                             : std::string{};
-        auto arg_register = assembly::get_register_from_integer_argument(i);
+        auto arg_register = accessor_->registers().get_argument_register_at(
+            i, Operand_Size::Doubleword);
         // an element of `argv` is a doubleword from x19
         if (stack_frame_.symbol == "main" and
             type::from_lvalue_offset(argument) == "argv") {

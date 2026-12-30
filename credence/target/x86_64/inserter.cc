@@ -384,10 +384,9 @@ Storage Operand_Inserter::get_operand_storage_from_parameter(
                 fmt::format("[r15 + 8 * {}]", offset_integer));
         }
     }
-    if (frame.is_pointer_parameter(rvalue))
-        return memory::registers::available_qword_register.at(index_of);
-    else
-        return memory::registers::available_dword_register.at(index_of);
+    return accessor_->registers().get_argument_register_at(index_of,
+        frame.is_pointer_parameter(rvalue) ? Operand_Size::Qword
+                                           : Operand_Size::Dword);
 }
 
 /**
@@ -1015,7 +1014,6 @@ Storage Unary_Operator_Inserter::insert_from_unary_operator_rvalue(
     auto& stack = accessor_->stack();
     auto& address_space = accessor_->addresses();
     auto& table_accessor = accessor_->ir();
-    auto& register_accessor = accessor_->registers();
 
     credence_assert(type::is_unary_expression(expr));
 
@@ -1041,7 +1039,7 @@ Storage Unary_Operator_Inserter::insert_from_unary_operator_rvalue(
         storage =
             table_accessor.next_ir_instruction_is_temporary() and
                     not table_accessor.last_ir_instruction_is_assignment()
-                ? register_accessor.get_second_register_from_size(size)
+                ? Architecture::get_second_register_from_size(size)
                 : accessor_->accumulator().get_accumulator_register_from_size(
                       size);
         x8664_add_asm(instructions, mov, storage, stack->get(rvalue).first);
@@ -1055,7 +1053,7 @@ Storage Unary_Operator_Inserter::insert_from_unary_operator_rvalue(
         storage =
             table_accessor.next_ir_instruction_is_temporary() and
                     not table_accessor.last_ir_instruction_is_assignment()
-                ? register_accessor.get_second_register_from_size(size)
+                ? Architecture::get_second_register_from_size(size)
                 : accessor_->accumulator().get_accumulator_register_from_size(
                       size);
         accessor_->state().set_address_assignment();
@@ -1067,7 +1065,7 @@ Storage Unary_Operator_Inserter::insert_from_unary_operator_rvalue(
         storage =
             table_accessor.next_ir_instruction_is_temporary() and
                     not table_accessor.last_ir_instruction_is_assignment()
-                ? register_accessor.get_second_register_from_size(size)
+                ? Architecture::get_second_register_from_size(size)
                 : accessor_->accumulator().get_accumulator_register_from_size(
                       size);
         x8664_add_asm(instructions, mov, storage, immediate);

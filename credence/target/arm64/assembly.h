@@ -1472,9 +1472,12 @@ constexpr std::ostream& operator<<(std::ostream& os, Mnemonic mnemonic)
     }
     return os;
 }
+
 /**
  * ARM64 instances of the common instruction types. An instruction has up to
- * four operands, `ldp x29, x30, [sp], #32`.
+ * four operands:
+ *
+ * `ldp x29, x30, [sp], #32`.
  */
 
 using Storage = common::Storage_T<Register>;
@@ -1651,33 +1654,6 @@ constexpr Immediate make_argv_offset_immediate(std::size_t index)
 #endif
     return common::assembly::make_direct_immediate(
         fmt::format("[x19, #{}]"_cf, offset));
-}
-
-/**
- * @brief Get the argument register for an index, x0 to x7
- */
-constexpr Register get_register_from_integer_argument(std::size_t index)
-{
-    switch (index) {
-        case 0:
-            return Register::x0;
-        case 1:
-            return Register::x1;
-        case 2:
-            return Register::x2;
-        case 3:
-            return Register::x3;
-        case 4:
-            return Register::x4;
-        case 5:
-            return Register::x5;
-        case 6:
-            return Register::x6;
-        case 7:
-            return Register::x7;
-        default:
-            return Register::x0;
-    }
 }
 
 /**

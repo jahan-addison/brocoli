@@ -90,26 +90,6 @@ namespace m = matchit;
 namespace detail {
 
 /**
- * @brief Take the next argument register for a size, or a stack location when
- * none is left
- *
- * The quadword and doubleword lists are the same registers, so both are
- * taken together, and the next argument after `rdi` is `r8d`, not `edi`
- */
-assembly::Storage Register_Accessor::get_available_register(
-    assembly::Operand_Size size,
-    Stack_Pointer& stack)
-{
-    if (d_size_registers.empty() or w_size_registers.empty())
-        return stack->allocate(size);
-    Storage storage = size == Operand_Size::Qword ? d_size_registers.front()
-                                                  : w_size_registers.front();
-    d_size_registers.pop_front();
-    w_size_registers.pop_front();
-    return storage;
-}
-
-/**
  * @brief Allocate a local's stack address for its type
  *
  * The size is the local's value size in the object table

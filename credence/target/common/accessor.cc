@@ -12,21 +12,23 @@
  ****************************************************************************/
 
 #include "accessor.h"
-#include "types.h"                              // for RValue, Table_Pointer
-#include <credence/error.h>                     // for credence_assert
-#include <credence/ir/ita.h>                    // for Instruction
-#include <credence/language/literal.h>          // for is_integer_string
-#include <credence/object/table.h>              // for Object, Function
-#include <credence/target/common/memory.h>      // for is_vector_offset
-#include <credence/target/common/stack_frame.h> // for Stack_Frame, Locals
-#include <credence/types.h>                     // for get_size_from_rvalue...
-#include <credence/util.h>                      // for is_numeric
-#include <easyjson.h>                           // for JSON
-#include <map>                                  // for map
-#include <matchit.h>                            // for Or, match, or_, pattern
-#include <string>                               // for basic_string, char_t...
-#include <string_view>                          // for operator""sv
-#include <tuple>                                // for get, tuple
+#include "types.h"                               // for RValue, Table_Pointer
+#include <credence/error.h>                      // for credence_assert
+#include <credence/ir/ita.h>                     // for Instruction
+#include <credence/language/literal.h>           // for is_integer_string
+#include <credence/object/table.h>               // for Object, Function
+#include <credence/target/arm64/architecture.h>  // for Architecture
+#include <credence/target/common/memory.h>       // for is_vector_offset
+#include <credence/target/common/stack_frame.h>  // for Stack_Frame, Locals
+#include <credence/target/x86_64/architecture.h> // for Architecture
+#include <credence/types.h>                      // for get_size_from_rvalue...
+#include <credence/util.h>                       // for is_numeric
+#include <easyjson.h>                            // for JSON
+#include <map>                                   // for map
+#include <matchit.h>                             // for Or, match, or_, pattern
+#include <string>                                // for basic_string, char_t...
+#include <string_view>                           // for operator""sv
+#include <tuple>                                 // for get, tuple
 
 /****************************************************************************
  * Memory Accessors
@@ -58,10 +60,6 @@
  ****************************************************************************/
 
 using namespace std::literals;
-
-namespace credence::target::x86_64::assembly {
-enum class Operand_Size : std::size_t;
-}
 
 namespace credence::target::common::memory {
 
@@ -544,8 +542,8 @@ unsigned int Table_Accessor::get_index() const
  *
  *    get_offset_from_hoisted_symbols("mess", "x")   // the offset of mess[1]
  */
-template<typename Entry>
-auto Vector_Accessor<Entry>::get_offset_from_hoisted_symbols(
+template<Architecture_T Architecture>
+auto Vector_Accessor<Architecture>::get_offset_from_hoisted_symbols(
     LValue const& vector,
     RValue const& offset) -> Entry_Pair
 {
@@ -555,7 +553,7 @@ auto Vector_Accessor<Entry>::get_offset_from_hoisted_symbols(
     credence_assert(table_->get_vector(vector, stack_frame_.get_stack_frame())
             .data.contains(key));
     return std::make_pair(offsets_.at(vector).at(key),
-        get_size_from_vector_offset(
+        Architecture::get_size_from_vector_offset(
             table_->get_vector(vector, stack_frame_.get_stack_frame())
                 .data.at(key)));
 }
@@ -563,15 +561,15 @@ auto Vector_Accessor<Entry>::get_offset_from_hoisted_symbols(
 /**
  * @brief Get the offset of a vector element indexed by an integer literal
  */
-template<typename Entry>
-auto Vector_Accessor<Entry>::get_offset_from_integer_rvalue(
+template<Architecture_T Architecture>
+auto Vector_Accessor<Architecture>::get_offset_from_integer_rvalue(
     LValue const& vector,
     RValue const& offset) -> Entry_Pair
 {
     credence_assert(table_->get_vector(vector, stack_frame_.get_stack_frame())
             .data.contains(offset));
     return std::make_pair(offsets_.at(vector).at(offset),
-        get_size_from_vector_offset(
+        Architecture::get_size_from_vector_offset(
             table_->get_vector(vector, stack_frame_.get_stack_frame())
                 .data.at(offset)));
 }
@@ -579,12 +577,12 @@ auto Vector_Accessor<Entry>::get_offset_from_integer_rvalue(
 /**
  * @brief Get the offset of a vector with no index, which is its first element
  */
-template<typename Entry>
-auto Vector_Accessor<Entry>::get_offset_from_trivial_vector(
+template<Architecture_T Architecture>
+auto Vector_Accessor<Architecture>::get_offset_from_trivial_vector(
     LValue const& vector) -> Entry_Pair
 {
     return std::make_pair(0UL,
-        get_size_from_vector_offset(
+        Architecture::get_size_from_vector_offset(
             table_->get_vector(vector, stack_frame_.get_stack_frame())
                 .data.at("0")));
 }
@@ -601,8 +599,8 @@ auto Vector_Accessor<Entry>::get_offset_from_trivial_vector(
  *    get_offset_address("mess", "")       // (0, size of mess[0])
  *    get_offset_address("mess[1]", "1")   // (offset of mess[1], its size)
  */
-template<typename Entry>
-auto Vector_Accessor<Entry>::get_offset_address(LValue const& lvalue,
+template<Architecture_T Architecture>
+auto Vector_Accessor<Architecture>::get_offset_address(LValue const& lvalue,
     RValue const& offset) -> Entry_Pair
 {
     auto vector = type::from_lvalue_offset(lvalue);
@@ -620,12 +618,12 @@ auto Vector_Accessor<Entry>::get_offset_address(LValue const& lvalue,
         return get_offset_from_integer_rvalue(vector, offset);
 
     return std::make_pair(0UL,
-        get_size_from_vector_offset(
+        Architecture::get_size_from_vector_offset(
             table_->get_vector(vector, stack_frame_.get_stack_frame())
                 .data.at("0")));
 }
 
-template class Vector_Accessor<Size>;
-template class Vector_Accessor<x86_64::assembly::Operand_Size>;
+template class Vector_Accessor<arm64::Architecture>;
+template class Vector_Accessor<x86_64::Architecture>;
 
 } // namespace credence::target::common::memory

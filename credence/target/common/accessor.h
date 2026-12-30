@@ -71,6 +71,44 @@ struct Flag_Accessor;
 namespace credence::target::common::memory {
 
 /**
+ * @brief Compile-time registers and operand sizes of a target, such as
+ * `arm64::Architecture`, that the common memory layers read
+ *
+ *  Examples:
+ *
+ *    Architecture::get_accumulator_register_from_size(size)   // x8 or rax
+ *    Architecture::get_second_register_from_size(size)        // x6 or rdi
+ */
+template<typename T>
+concept Architecture_T =
+    requires(Immediate const& immediate, typename T::Operand_Size size) {
+        requires Enum_T<typename T::Register>;
+        requires Stack_T<typename T::Stack>;
+        requires Deque_T<typename T::Instructions>;
+        typename T::Vector_Entry;
+        { T::empty_register } -> std::convertible_to<typename T::Register>;
+        { T::operand_size_64 } -> std::convertible_to<typename T::Operand_Size>;
+        {
+            T::argument_registers_64.at(0)
+        } -> std::convertible_to<typename T::Register>;
+        {
+            T::argument_registers_32.at(0)
+        } -> std::convertible_to<typename T::Register>;
+        {
+            T::get_operand_size_from_immediate(immediate)
+        } -> std::same_as<typename T::Operand_Size>;
+        {
+            T::get_accumulator_register_from_size(size)
+        } -> std::same_as<typename T::Register>;
+        {
+            T::get_second_register_from_size(size)
+        } -> std::same_as<typename T::Register>;
+        {
+            T::get_size_from_vector_offset(immediate)
+        } -> std::same_as<typename T::Vector_Entry>;
+    };
+
+/**
  * @brief Context of each target's Memory_Accessor
  *
  * Owns the object table and the current function's stack frame, and is
@@ -326,9 +364,11 @@ struct Table_Accessor
  * The inserters append to it in order, and the emitter writes it to the
  * text section after the function epilogues and labels are resolved.
  */
-template<Deque_T T>
+template<Architecture_T Architecture>
 struct Instruction_Accessor
 {
+    using T = typename Architecture::Instructions;
+
     T& get_instructions() { return instructions_; }
 
     auto push(T& instruction) { instructions_.emplace_back(instruction); }
@@ -360,11 +400,11 @@ struct Instruction_Accessor
  *
  *    get_offset_address("mess[1]", "1")   // (8, Doubleword)
  */
-template<typename Entry>
+template<Architecture_T Architecture>
 class Vector_Accessor
 {
   public:
-    using Entry_Size = Entry;
+    using Entry_Size = typename Architecture::Vector_Entry;
 
   public:
     explicit Vector_Accessor(Table_Pointer& table, Stack_Frame& stack_frame)
@@ -373,13 +413,8 @@ class Vector_Accessor
     {
     }
 
-    virtual ~Vector_Accessor() = default;
-
-    virtual Entry_Size get_size_from_vector_offset(
-        Immediate const& immediate) PURE;
-
   public:
-    using Entry_Pair = std::pair<object::Vector::Address, Entry>;
+    using Entry_Pair = std::pair<object::Vector::Address, Entry_Size>;
     using Offsets = Ordered_Map<Label, object::Vector::Address>;
 
     Entry_Pair get_offset_address(LValue const& lvalue, RValue const& offset);
@@ -423,15 +458,17 @@ class Vector_Accessor
  *    get_accumulator_register_from_storage(Immediate{ "5", "int", 4 })
  *    // w8 on arm64, eax on x86-64
  */
-template<typename T, Enum_T Register, Stack_T Stack>
+template<Architecture_T Architecture>
 struct Accumulator_Accessor
 {
+    using Register = typename Architecture::Register;
+    using Operand_Size = typename Architecture::Operand_Size;
+    using Stack = typename Architecture::Stack;
+
     explicit Accumulator_Accessor(Instruction_State<Register>& state)
         : state_(state)
     {
     }
-
-    virtual ~Accumulator_Accessor() = default;
 
     /**
      * @brief Get the accumulator register from storage
@@ -454,15 +491,25 @@ struct Accumulator_Accessor
                 },
                 [&](Register const& device) { accumulator = device; },
                 [&](Immediate const& immediate) {
-                    auto size = get_operand_size_from_immediate(immediate);
+                    auto size = Architecture::get_operand_size_from_immediate(
+                        immediate);
                     accumulator = get_accumulator_register_from_size(size);
                 } },
             storage);
         return accumulator;
     }
 
-    virtual T get_operand_size_from_immediate(Immediate const& immediate) PURE;
-    virtual Register get_accumulator_register_from_size(T size) PURE;
+    /**
+     * @brief Get the accumulator register for a size
+     *
+     * A signal register is returned once instead of the accumulator
+     */
+    constexpr Register get_accumulator_register_from_size(Operand_Size size)
+    {
+        if (state_.has_signal_register())
+            return state_.take_signal_register();
+        return Architecture::get_accumulator_register_from_size(size);
+    }
 
   protected:
     Instruction_State<Register>& state_;
@@ -538,22 +585,70 @@ class Address_Accessor
 };
 
 /**
- * @brief A target's registers for locals and temporaries, where a signal
- * register in the instruction state is taken before the next available one
+ * @brief Argument registers for a call, from the target's architecture
+ *
+ * Each argument of a call takes the next register of its size, or a stack
+ * location when none is left, and the registers are reset after the call. A
+ * register of each size is taken together, since the doubleword and word lists
+ * are the same registers.
+ *
+ *  Examples:
+ *
+ *    get_argument_register_at(0, Operand_Size::Doubleword)   // x0 on arm64
+ *    get_argument_register_at(1, Operand_Size::Dword)        // r8d on x86-64
  */
-template<Enum_T Register>
-struct Register_Accessor
+template<Architecture_T Architecture>
+class Register_Accessor
 {
-    explicit Register_Accessor(Instruction_State<Register>& state)
-        : state_(state)
-    {
-    }
+  public:
+    using Register = typename Architecture::Register;
+    using Operand_Size = typename Architecture::Operand_Size;
+    using Stack = typename Architecture::Stack;
     using available_registers = std::deque<Register>;
 
-  protected:
-    Instruction_State<Register>& state_;
-    std::deque<Register> d_size_registers;
-    std::deque<Register> w_size_registers;
+  public:
+    Register_Accessor() { reset_available_registers(); }
+
+    /**
+     * @brief Take the next argument register for a size, or a stack location
+     * when none is left
+     */
+    Storage_T<Register> get_available_register(Operand_Size size,
+        Stack_Pointer<Stack>& stack)
+    {
+        if (registers_64_.empty() or registers_32_.empty())
+            return stack->allocate(size);
+        Storage_T<Register> storage = size == Architecture::operand_size_64
+                                          ? registers_64_.front()
+                                          : registers_32_.front();
+        registers_64_.pop_front();
+        registers_32_.pop_front();
+        return storage;
+    }
+
+    /**
+     * @brief Get the argument register of a size at a function parameter's
+     * index
+     */
+    static constexpr Register get_argument_register_at(std::size_t index,
+        Operand_Size size)
+    {
+        return size == Architecture::operand_size_64
+                   ? Architecture::argument_registers_64.at(index)
+                   : Architecture::argument_registers_32.at(index);
+    }
+
+    void reset_available_registers()
+    {
+        registers_64_.assign(Architecture::argument_registers_64.begin(),
+            Architecture::argument_registers_64.end());
+        registers_32_.assign(Architecture::argument_registers_32.begin(),
+            Architecture::argument_registers_32.end());
+    }
+
+  private:
+    available_registers registers_64_{};
+    available_registers registers_32_{};
 };
 
 } // namespace credence::target::common::memory
