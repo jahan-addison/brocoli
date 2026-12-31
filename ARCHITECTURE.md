@@ -13,17 +13,15 @@ This document maps how the pieces of Credence fit together, from a Brocoli sourc
   * [ITA to Frames](#ita-to-frames)
   * [Frames to Assembly](#frames-to-assembly)
 * [Code Map](#code-map)
-* [Cross-Cutting Concerns](#cross-cutting-concerns)
-  * [State Between Instructions](#state-between-instructions)
-  * [Testing](#testing)
-  * [The Backends](#the-backends)
+* [Errors](#errors)
+* [Testing](#testing)
 
 # Design Principles
 
 * **Target-agnostic until the IR**: Everything before `ir::make_ir` knows nothing about the target architecture. A backend only ever reads the object table and the ITA, never the AST.
 * **Definitions are frozen after semantic analysis**: Once the HIR is checked, the functions, vectors, unions, and globals in the object table are `const`. Later passes attach frames and records beside them rather than mutating the original definitions.
 * **Typed values from the HIR onward**: Values travel as `(value:type:size)` tuples (such as `(3:int:4)`), so every downstream pass can read a value's type and byte size directly from the value itself.
-* **Classes only for invariants**: State that doesn't need to protect an invariant is kept as a plain context struct passed to free functions, such as `ITA_Context` in the IR and the backends' `Memory_Accessor` (a Layered Aggregate).
+* **Classes only for invariants**: State that doesn't need to protect an invariant is kept as a plain context struct passed to free functions, such as `ITA_Context` in the IR.
 * **One file per case**: Each statement, assignment, or expression kind has a handler in a separate file (see `ir/statement/` and `ir/assignment/`).
 
 # Overview
@@ -222,7 +220,7 @@ The frame visitor makes a single pass over the ITA and builds a frame record for
 
 **Entry points**: [`arm64::emit`](credence/target/arm64/generator.h) and [`x86_64::emit`](credence/target/x86_64/generator.h)
 
-Each backend emits the data section first so that globals like `scores` and string literals like `"%d\n"` have concrete labels, then walks the ITA instructions through its inserters. The target's `Memory_Accessor` resolves where each lvalue lives: `x` is placed on the stack on both targets (on ARM64 because `main` makes function calls, and on x86-64 because all locals live on the stack), while `scores[1]` resolves to 4 bytes past the `scores` label.
+Each backend emits the data section first so that globals like `scores` and string literals like `"%d\n"` have concrete labels. Its visitor then dispatches each ITA instruction to an inserter, which emits the target assembly. The target's `Memory_Accessor` resolves where each lvalue lives: `x` is placed on the stack on both targets (on ARM64 because `main` makes function calls, and on x86-64 because all locals live on the stack), while `scores[1]` resolves to 4 bytes past the `scores` label.
 
 <table>
 <tr><th>ARM64</th><th>x86-64</th></tr>
@@ -237,7 +235,7 @@ _start:
     add x6, x6, scores@PAGEOFF
     ldr w10, [x6, #4]
     str w10, [sp, #20]
-    ldr x0, [sp, #20]
+    ldr w0, [sp, #20]
     mov x1, #3
     bl add
     mov w8, w0
@@ -313,9 +311,9 @@ The frontend: lexing, parsing, symbol hoisting, semantic analysis, and HIR const
 
 * `parser/` - Hand-written recursive-descent parser consuming tokens from [`lexer.re`](credence/language/lexer.re) to build an `AST_Node` tree.
 * `hoisting.h` - Collects all program-level names before any analysis pass runs.
-* `hir/analysis/` - Semantic analysis; defines functions, vectors, unions, and globals in the object table and validates expressions.
+* `hir/analysis/` - Semantic analysis, which defines functions, vectors, unions, and globals in the object table and validates expressions.
 * `hir/type_checking/` - Resolves the storage and type of each HIR expression.
-* `expression/` and `shunting.h` - Lowers rvalue expressions into the HIR, then converts them to reverse polish queues for the ITA.
+* `expression/` and `shunting.h` - Transforms rvalue expressions into the HIR, then converts them to reverse polish queues for the ITA.
 
 **Architecture Invariant**: Semantic analysis always runs before IR generation. A program rejected by semantic analysis never reaches the ITA.
 
@@ -323,7 +321,7 @@ The frontend: lexing, parsing, symbol hoisting, semantic analysis, and HIR const
 
 The object table, which holds both the static definitions produced by semantic analysis and the per-function frames populated by `Frame_Visitor`.
 
-* `definition.h` - Declared functions, vectors, unions, and globals; `const` once semantic analysis completes.
+* `definition.h` - Declared functions, vectors, unions, and globals, all `const` once semantic analysis completes.
 * `frame.h` - Per-function locals, labels, local vectors, and union variables.
 * `table.h` - Query interface over definitions and frames, such as the rvalue of an lvalue in a given frame.
 
@@ -345,22 +343,14 @@ The ITA (a linear sequence of quadruples per function) and the frame visitor.
 
 ## `credence/target/` - [README](credence/target/README.md)
 
-The ARM64 and x86-64 backends (targeting Linux and Darwin), plus shared abstractions under `common/`.
+The ARM64 and x86-64 backends for Linux and Darwin. Both targets are built from the same four components, parameterized over their own registers and instruction sets:
 
-Each target has a page on its registers, stack frame, calling convention, and data section: [ARM64](credence/target/arm64/README.md) and [x86-64](credence/target/x86_64/README.md).
+* **Architecture**: `<target>/architecture.h` defines the registers and operand sizes as compile-time constants, such as the argument registers and the accumulator for each byte size.
+* **Memory_Accessor**: The shared memory layers live in `common/accessor.h` and are written once for all targets. Each target provides two target-specific layers in `<target>/memory.h`: the device layer, which decides whether a local lives in a register or on the stack, and the address layer, which computes the address of an lvalue.
+* **Inserters**: `<target>/inserter.cc` lowers each expression family (arithmetic, relational expressions, calls, etc.) into target assembly, implementing the interfaces in `common/inserter.h`.
+* **Visitor and emitter**: `<target>/visitor.cc` dispatches each ITA instruction to its inserter, and `<target>/generator.cc` emits the text and data sections.
 
-* `common/accessor.h` - Shared memory layers parameterized over each target's `Architecture`, and the `Memory_Accessor` that wires them.
-* `common/inserter.h` - Interfaces for instruction-family inserters (arithmetic, invocation, etc.).
-* `<target>/architecture.h` - Target register definitions and operand sizes.
-* `<target>/memory.h` - The target's device and address layers, which decide where locals live and how lvalues are addressed, and its `Memory_Accessor`.
-* `<target>/visitor.h` and `inserter.h` - Visitor hooks for each ITA instruction and the target instructions they emit.
-* `<target>/generator.h` - Data/text section layout and `emit`.
-
-**API Boundary**: An inserter may only reach a memory layer through its role on `Memory_Accessor` (such as `accessor_->devices()` or `accessor_->addresses()`), never by reaching through another layer.
-
-# Cross-Cutting Concerns
-
-## State Between Instructions
+The main differences between targets are where locals live and how globals are addressed. ARM64 keeps locals in registers for functions that make no calls and addresses globals by page offset, while x86-64 places every local on the stack and addresses globals relative to `rip`. Full details on registers, stack frames, calling conventions, and data sections live on each target's machine page: [ARM64](credence/target/arm64/README.md) and [x86-64](credence/target/x86_64/README.md).
 
 Some ITA instructions need to pass short-lived context to the instruction immediately following them. Inserters coordinate this through `accessor_->state()`:
 
@@ -371,23 +361,34 @@ Some ITA instructions need to pass short-lived context to the instruction immedi
 
 Instructions can also carry a `flag` (such as `flag::Indirect`) to alter how a downstream step emits them.
 
-## Testing
+**API Boundary**: An inserter may only reach a memory layer through its role on `Memory_Accessor` (such as `accessor_->devices()` or `accessor_->addresses()`), never by reaching through another layer.
+
+# Errors
+
+**Entry point**: [`error.h`](credence/error.h)
+
+Credence stops at the first error it encounters. Every error is thrown as a `Credence_Exception`, which `main.cc` prints under `Credence Error ::`. Errors fall into three categories:
+
+* **Syntax errors**: Raised by the parser when it hits an unexpected token, reporting that token's line and column, such as `syntax error at line 3 column 3: expected ';' but found 'x'`.
+* **Compile errors**: Raised by semantic analysis via `throw_compiletime_error` with the offending symbol and the rule it violated, such as `identifier does not exist in current scope` for an undefined name. The object table and backends only raise compile errors for rules checked after semantic analysis, such as a function declaring more parameters than the target has argument registers.
+* **Internal errors**: Raised by `credence_error` and the `credence_assert` macros to mark states a valid program should never reach, meaning a failure here is a compiler bug. Each reports the file, line, and function where it failed, and `Ordered_Map::at` includes a backtrace in debug builds.
+
+```
+Credence Error ::
+  Credence could not compile source:
+    on symbol 'y'
+    with: "identifier does not exist in current scope, did you mean to use extrn?"
+  > from line 0 column 0:0
+```
+
+**Note**: Syntax errors are raised through `credence_error`, so the parser's source file and line are printed before the error message. A compile error on a symbol prints `from line 0 column 0:0`, since the AST does not carry source positions.
+
+See [Troubleshooting](development.md#troubleshooting) in `development.md` for what each error usually means.
+
+# Testing
 
 * `test/` - `doctest` unit tests for each subsystem, plus golden assembly fixtures in `test/arm64/expected/` and `test/x86_64/expected/`.
 * `test/e2e/` - Full programs compiled, executed, and diffed against `.out` files on each target. Known failures are tracked in `.xfail` files (see [`docs/known_bugs.md`](docs/known_bugs.md)).
-* `scripts/trace.sh` - Dumps every pipeline stage for a single `.b` file, as used in the walkthrough above.
+* `scripts/trace.sh` - Prints every pipeline stage for a single `.b` file, as used in the walkthrough above.
 
 See [`development.md`](development.md) for build and test commands.
-
-## The Backends
-
-Each target is built from the same four pieces, over its own registers and instructions:
-
-* **Architecture**: `<target>/architecture.h` holds the registers and operand sizes as compile-time facts, such as the argument registers and the accumulator for each size.
-* **Memory_Accessor**: The layers in `common/accessor.h` are written once for every target. Each target writes two of them: the device layer, which decides whether a local is in a register or on the stack, and the address layer, which forms the address of an lvalue.
-* **Inserters**: `<target>/inserter.cc` turns each kind of expression into instructions, such as arithmetic, relational expressions, and calls.
-* **Visitor and emitter**: `<target>/visitor.cc` sends each ITA instruction to its inserter, and `<target>/generator.cc` writes the text and data sections.
-
-The targets differ in where locals live and how an address is formed. ARM64 keeps the locals of a function with no calls in registers, and forms a global's address from its page. x86-64 keeps every local on the stack, and addresses a global relative to `rip`.
-
-Each target's registers, stack frame, calling convention, and data section are on its machine README: [ARM64](credence/target/arm64/README.md) and [x86-64](credence/target/x86_64/README.md).
