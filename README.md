@@ -203,46 +203,7 @@ Credence works in 3 stages:
 * The target platforms, instruction selection and ISAs - x86-64 and ARM64 for Linux and Darwin
     * See details [here](/credence/target/README.md)
 
-```mermaid
-flowchart LR
-    subgraph Frontend [" "]
-        direction LR
-        A[Brocoli source] --> B(Lexer)
-        B --> C(Parser)
-        C --> S(Hoisting)
-        C --> AN(hir::analysis)
-        S --> AN
-    end
-    subgraph Middle [" "]
-        direction LR
-        D(ITA)
-        O(Object table)
-        BI(ir::Frame_Visitor)
-    end
-    subgraph Backend [" "]
-        direction LR
-        F(x86-64)
-        G(ARM64)
-    end
-    C --> D
-    S --> D
-    AN --> O
-    D --> BI
-    O --> BI
-    BI --> F
-    BI --> G
-
-    style A fill:#2d2d2d,stroke:#888,color:#fff
-    style B fill:#2d2d2d,stroke:#888,color:#fff
-    style C fill:#2d2d2d,stroke:#888,color:#fff
-    style S fill:#2d2d2d,stroke:#888,color:#fff
-    style AN fill:#2d2d2d,stroke:#888,color:#fff
-    style D fill:#2d2d2d,stroke:#888,color:#fff
-    style O fill:#2d2d2d,stroke:#888,color:#fff
-    style BI fill:#2d2d2d,stroke:#888,color:#fff
-    style F fill:#2d2d2d,stroke:#888,color:#fff
-    style G fill:#2d2d2d,stroke:#888,color:#fff
-```
+See [ARCHITECTURE.md](ARCHITECTURE.md) for how the stages fit together, with a walkthrough of one program through each of them.
 
 ### Targets
 

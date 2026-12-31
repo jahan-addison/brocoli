@@ -28,6 +28,8 @@ The `Memory_Accessor` and `Instruction_Inserter` template instantiation is where
 
 Check out the test suites in `test/x86_64/generator.cc` and `test/arm64/generator.cc` to see what the machine code looks like for each platform.
 
+The registers, stack frame, calling convention, and data section of each platform are in [`arm64/README.md`](arm64/README.md) and [`x86_64/README.md`](x86_64/README.md).
+
 ## Accessor
 #### A set of pure virtual and template classes that enable platform-dependent memory access
 ## Inserter
