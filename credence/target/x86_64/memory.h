@@ -84,8 +84,15 @@
  *****************************************************************************/
 
 namespace credence::target::x86_64::memory {
-class Memory_Accessor;
-}
+namespace detail {
+class Device_Accessor;
+struct Address_Accessor;
+} // namespace detail
+
+using Memory_Accessor = common::memory::Memory_Accessor<Architecture,
+    detail::Device_Accessor,
+    detail::Address_Accessor>;
+} // namespace credence::target::x86_64::memory
 
 namespace credence::target::x86_64 {
 
@@ -121,8 +128,6 @@ using Memory_Access = std::shared_ptr<Memory_Accessor>;
 using Stack_Pointer = std::shared_ptr<assembly::Stack>;
 using Table_Pointer = std::shared_ptr<object::Object_Table const>;
 using Stack_Frame = common::memory::Stack_Frame;
-
-using X8664_Memory_Accessor = common::memory::Memory_Accessor;
 
 /**
  * @brief Get a memory operand's Intel syntax size prefix
@@ -193,6 +198,7 @@ struct Address_Accessor : public X8664_Address_Accessor
         Flag_Accessor& flag_accessor,
         Vector_Accessor& vector_accessor,
         Device_Accessor& device_accessor,
+        [[maybe_unused]] Instruction_State& state,
         Stack_Frame& stack_frame)
         : X8664_Address_Accessor(table, stack, flag_accessor, stack_frame)
         , vector_accessor_(vector_accessor)
@@ -235,6 +241,7 @@ class Device_Accessor
 
   public:
     Device_Accessor(Table_Pointer& table,
+        [[maybe_unused]] Table_Accessor& table_accessor,
         Stack_Frame& stack_frame,
         Stack_Pointer& stack)
         : table_(table)
@@ -271,84 +278,6 @@ class Device_Accessor
 } // namespace detail
 
 using Instruction_Pointer = std::shared_ptr<detail::Instruction_Accessor>;
-
-/**
- * @brief x86-64 Memory_Accessor, a Layered Aggregate
- *
- * The inserters, visitor, and emitter share one Memory_Accessor. Its layers are
- * private and declared in dependency order, with the device below the address,
- * and each is reached through its role, such as `ir()`, `devices()`, or
- * `state()`
- */
-class Memory_Accessor final : public X8664_Memory_Accessor
-{
-  public:
-    Memory_Accessor() = delete;
-
-    Memory_Accessor(Memory_Accessor const&) = delete;
-    Memory_Accessor& operator=(Memory_Accessor const&) = delete;
-    Memory_Accessor(Memory_Accessor&&) = delete;
-    Memory_Accessor& operator=(Memory_Accessor&&) = delete;
-
-    explicit Memory_Accessor(Table_Pointer table,
-        ir::Instructions_PTR instructions,
-        Stack_Pointer stack_pointer)
-        : X8664_Memory_Accessor(table)
-        , table_(std::move(table))
-        , instructions_(std::move(instructions))
-        , stack_(std::move(stack_pointer))
-    {
-    }
-
-  public:
-    /**
-     * @brief Get each private layer by its role
-     */
-    detail::Instruction_State& state() { return state_; }
-    detail::Table_Accessor& ir() { return table_accessor_; }
-    detail::Flag_Accessor& flags() { return flag_accessor_; }
-    detail::Register_Accessor& registers() { return register_accessor_; }
-    detail::Accumulator_Accessor& accumulator()
-    {
-        return accumulator_accessor_;
-    }
-    detail::Vector_Accessor& vectors() { return vector_accessor_; }
-    detail::Address_Accessor& addresses() { return address_accessor_; }
-    detail::Address_Accessor const& addresses() const
-    {
-        return address_accessor_;
-    }
-    detail::Device_Accessor& devices() { return device_accessor_; }
-    detail::Buffer_Accessor& buffers() { return buffer_accessor_; }
-    Instruction_Pointer& instructions() { return instruction_accessor_; }
-    Stack_Pointer& stack() { return stack_; }
-
-  private:
-    Table_Pointer table_;
-    ir::Instructions_PTR instructions_;
-    Stack_Pointer stack_;
-
-  private:
-    detail::Instruction_State state_{ Architecture::empty_register };
-    detail::Flag_Accessor flag_accessor_{};
-    detail::Table_Accessor table_accessor_{ table_, instructions_ };
-    detail::Buffer_Accessor buffer_accessor_{ table_ };
-    detail::Accumulator_Accessor accumulator_accessor_{ state_ };
-    detail::Vector_Accessor vector_accessor_{ table_, get_frame_in_memory() };
-    detail::Register_Accessor register_accessor_{};
-    detail::Device_Accessor device_accessor_{ table_,
-        get_frame_in_memory(),
-        stack_ };
-    detail::Address_Accessor address_accessor_{ table_,
-        stack_,
-        flag_accessor_,
-        vector_accessor_,
-        device_accessor_,
-        get_frame_in_memory() };
-    Instruction_Pointer instruction_accessor_{
-        std::make_shared<detail::Instruction_Accessor>()
-    };
-};
 
 static_assert(common::memory::Memory_Accessor_T<Memory_Accessor>);
 

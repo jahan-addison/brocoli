@@ -349,10 +349,10 @@ The ARM64 and x86-64 backends (targeting Linux and Darwin), plus shared abstract
 
 Each target has a page on its registers, stack frame, calling convention, and data section: [ARM64](credence/target/arm64/README.md) and [x86-64](credence/target/x86_64/README.md).
 
-* `common/accessor.h` - Shared memory layers parameterized over each target's `Architecture`.
+* `common/accessor.h` - Shared memory layers parameterized over each target's `Architecture`, and the `Memory_Accessor` that wires them.
 * `common/inserter.h` - Interfaces for instruction-family inserters (arithmetic, invocation, etc.).
 * `<target>/architecture.h` - Target register definitions and operand sizes.
-* `<target>/memory.h` - The target's `Memory_Accessor`, tracking where locals live and how lvalues are addressed.
+* `<target>/memory.h` - The target's device and address layers, which decide where locals live and how lvalues are addressed, and its `Memory_Accessor`.
 * `<target>/visitor.h` and `inserter.h` - Visitor hooks for each ITA instruction and the target instructions they emit.
 * `<target>/generator.h` - Data/text section layout and `emit`.
 
@@ -381,4 +381,13 @@ See [`development.md`](development.md) for build and test commands.
 
 ## The Backends
 
-The backends are kept close to their original hand-written structure. Bug fixes, comments, and new language features (such as union lowering) evolve them, but their overall layout stays intact. The one exception is `Memory_Accessor`, which was refactored so the ARM64 and x86-64 targets share the same memory layers.
+Each target is built from the same four pieces, over its own registers and instructions:
+
+* **Architecture**: `<target>/architecture.h` holds the registers and operand sizes as compile-time facts, such as the argument registers and the accumulator for each size.
+* **Memory_Accessor**: The layers in `common/accessor.h` are written once for every target. Each target writes two of them: the device layer, which decides whether a local is in a register or on the stack, and the address layer, which forms the address of an lvalue.
+* **Inserters**: `<target>/inserter.cc` turns each kind of expression into instructions, such as arithmetic, relational expressions, and calls.
+* **Visitor and emitter**: `<target>/visitor.cc` sends each ITA instruction to its inserter, and `<target>/generator.cc` writes the text and data sections.
+
+The targets differ in where locals live and how an address is formed. ARM64 keeps the locals of a function with no calls in registers, and forms a global's address from its page. x86-64 keeps every local on the stack, and addresses a global relative to `rip`.
+
+Each target's registers, stack frame, calling convention, and data section are on its machine README: [ARM64](credence/target/arm64/README.md) and [x86-64](credence/target/x86_64/README.md).

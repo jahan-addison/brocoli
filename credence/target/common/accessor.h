@@ -13,9 +13,10 @@
 
 #pragma once
 
+#include "flags.h"                   // for Flag_Accessor
 #include "stack_frame.h"             // for Stack_Frame, Locals
 #include "types.h"                   // for RValue, LValue, Table_Pointer
-#include <concepts>                  // for derived_from, same_as
+#include <concepts>                  // for same_as
 #include <credence/error.h>          // for throw_compiletime_error
 #include <credence/ir/instruction.h> // for Instructions, Instructions_PTR
 #include <credence/map.h>            // for Ordered_Map
@@ -38,18 +39,15 @@ namespace credence::object {
 class Function;
 } // namespace credence::object
 
-namespace credence::target::common {
-struct Flag_Accessor;
-}
-
 /****************************************************************************
  * Memory Accessors
  *
- * The platform-agnostic layers of each target's Memory_Accessor, a Layered
- * Aggregate that owns its layers as private members wired in declaration
- * order, so each depends only on the layers declared before it and an
- * inserter reaches each layer through its role such as `ir()` or `buffers()`,
- * and never through another layer.
+ * The platform-agnostic layers of the Memory_Accessor, a Layered Aggregate
+ * written once for every target. It owns its layers as private members wired
+ * in declaration order, so each depends only on the layers declared before it,
+ * and an inserter reaches each layer through its role, such as `ir()` or
+ * `buffers()`, and never through another layer. A target supplies its
+ * Architecture, its device layer, and its address layer.
  *
  *  Example:
  *
@@ -112,31 +110,6 @@ concept Architecture_T =
     };
 
 /**
- * @brief Context of each target's Memory_Accessor
- *
- * Owns the object table and the current function's stack frame, and is
- * constructed before any layer. Each target's Memory_Accessor adds its
- * layers, and is shared by every inserter as a Memory_Access pointer
- */
-class Memory_Accessor
-{
-  public:
-    explicit Memory_Accessor(
-        std::shared_ptr<object::Object_Table const> objects);
-    ~Memory_Accessor();
-    Memory_Accessor(const Memory_Accessor&) = delete;
-    Memory_Accessor& operator=(const Memory_Accessor&) = delete;
-
-    Stack_Frame& get_frame_in_memory();
-    const Stack_Frame& get_frame_in_memory() const;
-
-  private:
-    struct impl;
-
-    std::unique_ptr<impl> pimpl;
-};
-
-/**
  * @brief Storage device layer below the address, where each target decides if a
  * local is a register or a stack address, reset at each `BeginFunc`
  *
@@ -158,28 +131,27 @@ concept Device_Accessor_T = requires(T& devices, LValue const& lvalue) {
  * @brief Roles of a target's Memory_Accessor, each handing out one private
  * layer, so an inserter reaches a layer only through its role
  *
- * Note: a target may add roles, and each target's `devices()` satisfies
- * Device_Accessor_T
+ * Note: Each target's `devices()` satisfies Device_Accessor_T
  *
  *  Example:
  *
  *    accessor_->buffers().insert_string_literal(rvalue, label);
  */
 template<typename T>
-concept Memory_Accessor_T =
-    std::derived_from<T, Memory_Accessor> and requires(T& accessor) {
-        { accessor.devices() } -> Device_Accessor_T;
-        accessor.state();
-        accessor.ir();
-        accessor.flags();
-        accessor.registers();
-        accessor.accumulator();
-        accessor.vectors();
-        accessor.addresses();
-        accessor.buffers();
-        accessor.instructions();
-        accessor.stack();
-    };
+concept Memory_Accessor_T = requires(T& accessor) {
+    { accessor.get_frame_in_memory() } -> std::same_as<Stack_Frame&>;
+    { accessor.devices() } -> Device_Accessor_T;
+    accessor.state();
+    accessor.ir();
+    accessor.flags();
+    accessor.registers();
+    accessor.accumulator();
+    accessor.vectors();
+    accessor.addresses();
+    accessor.buffers();
+    accessor.instructions();
+    accessor.stack();
+};
 
 template<Memory_Accessor_T Accessor>
 using Memory_Access = std::shared_ptr<Accessor>;
@@ -707,5 +679,98 @@ void check_parameter_count(object::Object_Table const& table)
                 name);
     }
 }
+
+/**
+ * @brief Layered Aggregate of a target's memory layers, shared by the
+ * inserters, visitor, and emitter
+ *
+ * The layers are private and declared in dependency order, with the device
+ * below the address, and each is reached through its role, such as `ir()`,
+ * `devices()`, or `state()`. A target supplies its Architecture, its device
+ * layer, and its address layer, and each of the two takes every layer it may
+ * read
+ *
+ *  Example:
+ *
+ *    using Memory_Accessor = common::memory::Memory_Accessor<Architecture,
+ *        detail::Device_Accessor,
+ *        detail::Address_Accessor>;
+ */
+template<Architecture_T Architecture, typename Devices, typename Addresses>
+class Memory_Accessor
+{
+  public:
+    using Register = typename Architecture::Register;
+    using Stack_Pointer = std::shared_ptr<typename Architecture::Stack>;
+    using Instruction_Pointer =
+        std::shared_ptr<Instruction_Accessor<Architecture>>;
+
+  public:
+    Memory_Accessor() = delete;
+    Memory_Accessor(Memory_Accessor const&) = delete;
+    Memory_Accessor& operator=(Memory_Accessor const&) = delete;
+    Memory_Accessor(Memory_Accessor&&) = delete;
+    Memory_Accessor& operator=(Memory_Accessor&&) = delete;
+    ~Memory_Accessor() = default;
+
+    explicit Memory_Accessor(Table_Pointer table,
+        ir::Instructions_PTR instructions,
+        Stack_Pointer stack)
+        : table_(std::move(table))
+        , instructions_(std::move(instructions))
+        , stack_(std::move(stack))
+    {
+    }
+
+  public:
+    Stack_Frame& get_frame_in_memory() { return stack_frame_; }
+    Stack_Frame const& get_frame_in_memory() const { return stack_frame_; }
+
+  public:
+    /**
+     * @brief Get each private layer by its role
+     */
+    Instruction_State<Register>& state() { return state_; }
+    Table_Accessor& ir() { return table_accessor_; }
+    Flag_Accessor& flags() { return flag_accessor_; }
+    Buffer_Accessor& buffers() { return buffer_accessor_; }
+    Accumulator_Accessor<Architecture>& accumulator()
+    {
+        return accumulator_accessor_;
+    }
+    Vector_Accessor<Architecture>& vectors() { return vector_accessor_; }
+    Register_Accessor<Architecture>& registers() { return register_accessor_; }
+    Devices& devices() { return device_accessor_; }
+    Addresses& addresses() { return address_accessor_; }
+    Addresses const& addresses() const { return address_accessor_; }
+    Instruction_Pointer& instructions() { return instruction_accessor_; }
+    Stack_Pointer& stack() { return stack_; }
+
+  private:
+    Table_Pointer table_;
+    ir::Instructions_PTR instructions_;
+    Stack_Pointer stack_;
+    Stack_Frame stack_frame_{ table_ };
+
+  private:
+    Instruction_State<Register> state_{ Architecture::empty_register };
+    Flag_Accessor flag_accessor_{};
+    Table_Accessor table_accessor_{ table_, instructions_ };
+    Buffer_Accessor buffer_accessor_{ table_ };
+    Accumulator_Accessor<Architecture> accumulator_accessor_{ state_ };
+    Vector_Accessor<Architecture> vector_accessor_{ table_, stack_frame_ };
+    Register_Accessor<Architecture> register_accessor_{};
+    Devices device_accessor_{ table_, table_accessor_, stack_frame_, stack_ };
+    Addresses address_accessor_{ table_,
+        stack_,
+        flag_accessor_,
+        vector_accessor_,
+        device_accessor_,
+        state_,
+        stack_frame_ };
+    Instruction_Pointer instruction_accessor_{
+        std::make_shared<Instruction_Accessor<Architecture>>()
+    };
+};
 
 } // namespace credence::target::common::memory

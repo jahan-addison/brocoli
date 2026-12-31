@@ -63,39 +63,6 @@ using namespace std::literals;
 
 namespace credence::target::common::memory {
 
-struct Memory_Accessor::impl
-{
-    explicit impl(std::shared_ptr<object::Object_Table const> obj)
-        : objects(std::move(obj))
-        , stack_frame(objects)
-    {
-    }
-    impl(const impl& other)
-        : objects(other.objects)
-        , stack_frame(other.objects)
-    {
-    }
-    std::shared_ptr<object::Object_Table const> objects;
-    Stack_Frame stack_frame;
-};
-
-Memory_Accessor::Memory_Accessor(
-    std::shared_ptr<object::Object_Table const> objects)
-    : pimpl(std::make_unique<impl>(std::move(objects)))
-{
-}
-
-Memory_Accessor::~Memory_Accessor() = default;
-
-Stack_Frame& Memory_Accessor::get_frame_in_memory()
-{
-    return pimpl->stack_frame;
-}
-const Stack_Frame& Memory_Accessor::get_frame_in_memory() const
-{
-    return pimpl->stack_frame;
-}
-
 struct Buffer_Accessor::impl
 {
     explicit impl(Table_Pointer& table)

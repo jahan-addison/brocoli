@@ -175,27 +175,25 @@ bool is_doubleword_storage_size(assembly::Storage const& storage,
  * assignment's operand, is a binary expression's second operand, so it is in w6
  * or x6
  */
-Register Memory_Accessor::get_accumulator_with_rvalue_context(
+Register get_accumulator_with_rvalue_context(Memory_Accessor& accessor,
     Storage const& device)
 {
-    auto size =
-        get_word_size_from_storage(device, stack_, get_frame_in_memory());
-    return table_accessor_.next_ir_instruction_is_temporary() and
-                   not table_accessor_.last_ir_instruction_is_assignment()
-               ? Architecture::get_second_register_from_size(size)
-               : accumulator_accessor_.get_accumulator_register_from_size(size);
+    auto size = get_word_size_from_storage(
+        device, accessor.stack(), accessor.get_frame_in_memory());
+    return get_accumulator_with_rvalue_context(accessor, size);
 }
 
 /**
  * @brief Get the accumulator for a size, or the second operand register
  */
-Register Memory_Accessor::get_accumulator_with_rvalue_context(
+Register get_accumulator_with_rvalue_context(Memory_Accessor& accessor,
     assembly::Operand_Size size)
 {
-    return table_accessor_.next_ir_instruction_is_temporary() and
-                   not table_accessor_.last_ir_instruction_is_assignment()
+    return accessor.ir().next_ir_instruction_is_temporary() and
+                   not accessor.ir().last_ir_instruction_is_assignment()
                ? Architecture::get_second_register_from_size(size)
-               : accumulator_accessor_.get_accumulator_register_from_size(size);
+               : accessor.accumulator().get_accumulator_register_from_size(
+                     size);
 }
 
 namespace detail {

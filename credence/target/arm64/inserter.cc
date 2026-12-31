@@ -476,7 +476,7 @@ Storage Unary_Operator_Inserter::get_temporary_storage_from_temporary_expansion(
     RValue const& rvalue)
 {
     auto size = get_operand_size_from_lvalue_reference(rvalue);
-    auto acc = accessor_->get_accumulator_with_rvalue_context(size);
+    auto acc = memory::get_accumulator_with_rvalue_context(*accessor_, size);
     return acc;
 }
 
@@ -579,8 +579,8 @@ void Unary_Operator_Inserter::insert_from_unary_operator_operands(
                     dest, accessor_->stack(), accessor_->get_frame_in_memory());
                 if (table_accessor.is_ir_instruction_temporary() and
                     table_accessor.next_ir_instruction_is_temporary()) {
-                    auto acc =
-                        accessor_->get_accumulator_with_rvalue_context(size);
+                    auto acc = memory::get_accumulator_with_rvalue_context(
+                        *accessor_, size);
                     assembly::inserter(
                         instructions, assembly::b_not(acc, src).second);
                 } else
@@ -599,7 +599,8 @@ void Unary_Operator_Inserter::insert_from_unary_operator_operands(
             [&] {
                 auto size = memory::get_word_size_from_storage(
                     dest, accessor_->stack(), accessor_->get_frame_in_memory());
-                auto acc = accessor_->get_accumulator_with_rvalue_context(size);
+                auto acc = memory::get_accumulator_with_rvalue_context(
+                    *accessor_, size);
                 if (!assembly::is_equal_storage_devices(acc, dest)) {
                     arm64_add_asm(instructions, mov, acc, dest);
                     accessor_->flags().set_instruction_flag(
@@ -1160,7 +1161,8 @@ void Operand_Inserter::insert_from_immediate_rvalues(Immediate const& lhs,
             [&] {
                 auto imm = common::assembly::
                     get_result_from_trivial_bitwise_expression(lhs, op, rhs);
-                auto acc = accessor_->get_accumulator_with_rvalue_context(imm);
+                auto acc = memory::get_accumulator_with_rvalue_context(
+                    *accessor_, imm);
                 // a folded temporary is resolved by its reader
                 if (!accessor_->ir().is_ir_instruction_temporary())
                     arm64_add_asm(instructions, mov, acc, imm);
