@@ -412,6 +412,15 @@ TEST_CASE("target/arm64: fixture: call_2")
 #endif
 }
 
+TEST_CASE("target/arm64: fixture: call_3")
+{
+#if defined(__linux__) || defined(_WIN32) || defined(_WIN64)
+    SETUP_ARM64_FIXTURE_AND_TEST("call_3", "linux");
+#else
+    SETUP_ARM64_FIXTURE_AND_TEST("call_3", "bsd");
+#endif
+}
+
 TEST_CASE("target/arm64: fixture: readme 2")
 {
 #if defined(__linux__) || defined(_WIN32) || defined(_WIN64)

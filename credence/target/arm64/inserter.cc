@@ -2143,8 +2143,19 @@ void Invocation_Inserter::insert_from_user_defined_function(
                     [&] {
                         accessor_->flags().set_instruction_flag(
                             common::flag::Argument, instructions.size());
-                        if (is_variant(common::Stack_Offset, operand) or
-                            assembly::is_immediate_pc_address_offset(operand))
+                        // a word on the stack loads into a word register
+                        if (is_variant(common::Stack_Offset, operand) and
+                            !memory::is_doubleword_storage_size(operand,
+                                accessor_->stack(),
+                                accessor_->get_frame_in_memory()))
+                            arm64_add_asm(instructions,
+                                ldr,
+                                assembly::get_word_register_from_doubleword(
+                                    arg_register),
+                                operand);
+                        else if (is_variant(common::Stack_Offset, operand) or
+                                 assembly::is_immediate_pc_address_offset(
+                                     operand))
                             arm64_add_asm(
                                 instructions, ldr, arg_register, operand);
                         else if (is_variant(Register, operand) and

@@ -1,0 +1,127 @@
+[{
+    "a" : {
+      "type" : "lvalue"
+    },
+    "add" : {
+      "type" : "function_definition",
+      "void" : false
+    },
+    "b" : {
+      "type" : "lvalue"
+    },
+    "main" : {
+      "type" : "function_definition"
+    },
+    "scores" : {
+      "size" : 3,
+      "type" : "vector_definition"
+    },
+    "x" : {
+      "type" : "lvalue"
+    }
+  }, {
+    "left" : [{
+        "left" : [null],
+        "node" : "function_definition",
+        "right" : {
+          "left" : [{
+              "left" : [{
+                  "node" : "lvalue",
+                  "root" : "x"
+                }],
+              "node" : "statement",
+              "root" : "auto"
+            }, {
+              "left" : [{
+                  "node" : "lvalue",
+                  "root" : "scores"
+                }],
+              "node" : "statement",
+              "root" : "extrn"
+            }, {
+              "left" : [[{
+                    "left" : {
+                      "node" : "lvalue",
+                      "root" : "x"
+                    },
+                    "node" : "assignment_expression",
+                    "right" : {
+                      "left" : {
+                        "node" : "lvalue",
+                        "root" : "add"
+                      },
+                      "node" : "function_expression",
+                      "right" : [{
+                          "left" : {
+                            "node" : "integer_literal",
+                            "root" : 1
+                          },
+                          "node" : "vector_lvalue",
+                          "root" : "scores"
+                        }, {
+                          "node" : "integer_literal",
+                          "root" : 3
+                        }],
+                      "root" : "add"
+                    },
+                    "root" : ["="]
+                  }]],
+              "node" : "statement",
+              "root" : "rvalue"
+            }],
+          "node" : "statement",
+          "root" : "block"
+        },
+        "root" : "main"
+      }, {
+        "left" : [{
+            "node" : "lvalue",
+            "root" : "a"
+          }, {
+            "node" : "lvalue",
+            "root" : "b"
+          }],
+        "node" : "function_definition",
+        "right" : {
+          "left" : [{
+              "left" : [{
+                  "left" : {
+                    "node" : "lvalue",
+                    "root" : "a"
+                  },
+                  "node" : "relation_expression",
+                  "right" : {
+                    "node" : "lvalue",
+                    "root" : "b"
+                  },
+                  "root" : ["+"]
+                }],
+              "node" : "statement",
+              "root" : "return"
+            }],
+          "node" : "statement",
+          "root" : "block"
+        },
+        "root" : "add"
+      }, {
+        "left" : {
+          "node" : "v_size",
+          "root" : 3
+        },
+        "node" : "vector_definition",
+        "right" : [{
+            "node" : "integer_literal",
+            "root" : 10
+          }, {
+            "node" : "integer_literal",
+            "root" : 20
+          }, {
+            "node" : "integer_literal",
+            "root" : 30
+          }],
+        "root" : "scores"
+      }],
+    "node" : "program",
+    "right" : [],
+    "root" : "root"
+  }]
