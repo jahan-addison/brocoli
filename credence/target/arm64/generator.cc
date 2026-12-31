@@ -13,6 +13,7 @@
 
 #include "generator.h"
 
+#include "architecture.h"                    // for Architecture
 #include "assembly.h"                        // for newline, tabwidth, oper...
 #include "flags.h"                           // for ARM64_Instruction_Flag
 #include "inserter.h"                        // for Instruction, Instructio...
@@ -118,6 +119,7 @@ void emit(std::ostream& os,
     bool no_stdlib)
 {
     auto [objects, instructions] = ir::make_ir(symbols, ast);
+    common::memory::check_parameter_count<Architecture>(*objects);
     auto stack = std::make_shared<assembly::Stack>();
     auto accessor =
         std::make_shared<memory::Memory_Accessor>(objects, instructions, stack);

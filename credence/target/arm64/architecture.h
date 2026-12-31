@@ -51,7 +51,7 @@ struct Architecture
     static constexpr Operand_Size operand_size_64 = Operand_Size::Doubleword;
 
     // argument registers of a call, in order
-    static constexpr std::array<Register, 9> argument_registers_64 = {
+    static constexpr std::array<Register, 8> argument_registers_64 = {
         Register::x0,
         Register::x1,
         Register::x2,
@@ -60,9 +60,8 @@ struct Architecture
         Register::x5,
         Register::x6,
         Register::x7,
-        Register::x8,
     };
-    static constexpr std::array<Register, 9> argument_registers_32 = {
+    static constexpr std::array<Register, 8> argument_registers_32 = {
         Register::w0,
         Register::w1,
         Register::w2,
@@ -71,7 +70,6 @@ struct Architecture
         Register::w5,
         Register::w6,
         Register::w7,
-        Register::w8,
     };
 
     /**

@@ -16,6 +16,7 @@
 #include "stack_frame.h"             // for Stack_Frame, Locals
 #include "types.h"                   // for RValue, LValue, Table_Pointer
 #include <concepts>                  // for derived_from, same_as
+#include <credence/error.h>          // for throw_compiletime_error
 #include <credence/ir/instruction.h> // for Instructions, Instructions_PTR
 #include <credence/map.h>            // for Ordered_Map
 #include <credence/object/table.h>   // for Object_Table
@@ -24,8 +25,10 @@
 #include <credence/util.h>           // for PURE, overload
 #include <cstddef>                   // for size_t
 #include <deque>                     // for deque
+#include <fmt/format.h>              // for format
 #include <memory>                    // for unique_ptr, shared_ptr
 #include <optional>                  // for optional
+#include <source_location>           // for source_location
 #include <string>                    // for basic_string, char_traits
 #include <string_view>               // for basic_string_view, string_view
 #include <utility>                   // for pair, exchange
@@ -384,6 +387,35 @@ struct Instruction_Accessor
     T instructions_{};
 };
 
+template<Architecture_T Architecture>
+struct Union_Accessor
+{
+  public:
+    using Entry_Size = typename Architecture::Vector_Entry;
+
+  public:
+    explicit Union_Accessor(Table_Pointer& table, Stack_Frame& stack_frame)
+        : table_(table)
+        , stack_frame_(stack_frame)
+    {
+    }
+
+  public:
+    using Entry_Pair = std::pair<object::Vector::Address, Entry_Size>;
+    using Offsets = Ordered_Map<Label, object::Vector::Address>;
+
+  public:
+    Entry_Pair get_tag_offset_address(LValue const& lvalue,
+        RValue const& offset);
+
+  protected:
+    Table_Pointer& table_;
+    Stack_Frame& stack_frame_;
+
+  private:
+    Ordered_Map<Label, Offsets> offsets_{};
+};
+
 /**
  * @brief Global vector element offset and size
  *
@@ -650,5 +682,30 @@ class Register_Accessor
     available_registers registers_64_{};
     available_registers registers_32_{};
 };
+
+/**
+ * @brief Check that each function's parameters fit in the argument registers
+ *
+ * Note: A parameter past the last argument register is a compile error, since
+ * no argument is passed on the stack
+ */
+template<Architecture_T Architecture>
+void check_parameter_count(object::Object_Table const& table)
+{
+    constexpr auto limit = Architecture::argument_registers_64.size();
+    for (auto const& [name, function] : table.get_functions()) {
+        auto count = function.get().parameters.size();
+        if (count > limit)
+            throw_compiletime_error(
+                fmt::format(
+                    "invalid parameter count '{}', expected at most '{}'",
+                    count,
+                    limit),
+                name,
+                std::source_location::current(),
+                "function",
+                name);
+    }
+}
 
 } // namespace credence::target::common::memory
